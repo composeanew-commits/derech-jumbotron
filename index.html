@@ -88,6 +88,9 @@
   /* Photo mosaic: hero photo + 3 smaller ones, all independently rotating.
      This is the dominant element on screen — the flyer gets its own panel,
      entirely separate from the smaller photo column beside it. */
+  body.takeover .mainPanel, body.takeover .photoPanel{display:none !important;}
+  body.takeover .flyerPanel{flex:1;}
+  .takeoverBtn{margin-right:8px;white-space:nowrap;flex-shrink:0;}
   .flyerPanel{flex:2.75;min-width:0;position:relative;display:block;}
   /* When two flyers are both landscape/horizontal, stacking them on top of
      each other (instead of side by side) makes far better use of the
@@ -127,7 +130,7 @@
   .flyerCell .flyerEventName{font-size:20px;}
   .flyerCell .flyerWhen{font-size:14px;}
   .flyerCell .flyerCaptionBar{padding:34px 20px 14px 20px;}
-  /* Badge burned onto a Need to Know flyer so it reads as important at a
+  /* Badge burned onto a Don’t Miss This flyer so it reads as important at a
      glance, even mid-rotation, before anyone's actually read the text.
      Understated on purpose — a translucent dark pill with a thin gold
      hairline and the same slow-moving gold/pink sheen used on the brand
@@ -147,11 +150,21 @@
     background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
     animation:headerFlow 7s linear infinite;}
   /* The badge alone is easy to miss on a big shared screen from a distance,
-     so a Need to Know flyer also gets a slow-breathing gold hairline around
+     so a Don’t Miss This flyer also gets a slow-breathing gold hairline around
      its entire cell \u2014 unmissable peripherally, still calm enough not to
      look like an error state. */
   .flyerCell.flyerCellNeedToKnow{animation:ntkFramePulse 3.2s ease-in-out infinite;}
   @keyframes ntkFramePulse{0%,100%{box-shadow:0 0 0 2px rgba(240,184,77,.35), 0 0 30px rgba(240,184,77,.12);}50%{box-shadow:0 0 0 2px rgba(240,184,77,.75), 0 0 46px rgba(240,184,77,.28);}}
+
+  /* Loud "Don't Miss This" banner: solid gold-to-red, large, dark text, pulsing + glowing frame. */
+  .flyerNeedToKnowBadge{top:16px;left:16px;font-size:22px;letter-spacing:3px;padding:12px 26px;gap:12px;
+    background:linear-gradient(90deg,#F0B84D,#FF7A3D 55%,#F0B84D);background-size:200% 100%;
+    border:2px solid #fff3d1;box-shadow:0 6px 26px rgba(0,0,0,.5),0 0 28px rgba(240,184,77,.55);
+    animation:ntkBannerPulse 1.6s ease-in-out infinite, headerFlow 6s linear infinite;}
+  .flyerNeedToKnowBadge::before{content:'!';display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;
+    border-radius:50%;background:#1a1405;color:#F0B84D;font-size:22px;font-weight:900;animation:none;}
+  .flyerNeedToKnowBadgeText{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#1a1405;animation:none;}
+  @keyframes ntkBannerPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.07);}}
 
   /* Photos are the smaller, separate "nice to look at" column — a stack of
      a couple of cells, each still a real size, never squeezed into slivers. */
@@ -165,7 +178,12 @@
   .photoCell .photoEmptyState{background:radial-gradient(circle at 30% 20%, #2a2460, #0E0C1B);}
   .photoBrand span{font-family:'Rubik',sans-serif;font-weight:700;letter-spacing:.35em;font-size:22px;color:var(--gold);opacity:.55;animation:pulseDot 2.4s infinite;}
   .photoCell.fadeOut{opacity:0;transform:translateY(-12px);}
-  .photoCell img{width:100%;height:100%;object-fit:contain;display:block;}
+  .photoCell img{width:100%;height:100%;object-fit:contain;display:block;animation:kbA 24s ease-in-out infinite alternate;will-change:transform;}
+  .photoCell:nth-child(2n) img{animation-name:kbB;animation-duration:28s;}
+  .photoCell:nth-child(3n) img{animation-name:kbC;animation-duration:26s;}
+  @keyframes kbA{from{transform:scale(1) translate(0,0);}to{transform:scale(1.13) translate(-2.2%,-1.6%);}}
+  @keyframes kbB{from{transform:scale(1.13) translate(2.2%,1.4%);}to{transform:scale(1) translate(0,0);}}
+  @keyframes kbC{from{transform:scale(1.02) translate(1.8%,-1.6%);}to{transform:scale(1.14) translate(-1.8%,1.6%);}}
   .photoCell video{width:100%;height:100%;object-fit:contain;display:block;background:#0E0C1B;}
   .photoCell .photoPanelLabel{position:absolute;top:8px;left:8px;z-index:2;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);background:rgba(14,12,27,.7);padding:4px 9px;border-radius:14px;}
   .photoCell .photoPanelLabel.photoPanelLabelNew{color:#0E0C1B;background:var(--gold);font-weight:700;animation:badgePulse 1.7s ease-in-out infinite;}
@@ -645,7 +663,9 @@
         <div class="field"><label>Date (optional — the flyer, title &amp; countdown come down by themselves once this date is over)</label><input id="flyerDate" type="date"></div>
         <div class="field"><label>Event Time (optional)</label><input id="flyerTime" type="time"></div>
       </div>
-      <div class="toggleRow" style="margin-top:4px;"><input type="checkbox" id="flyerNTK"><label for="flyerNTK" style="margin:0;font-size:15px;font-weight:600;">⭐ Need to Know <span style="font-weight:400;color:var(--muted);font-size:12px;">— stays on screen. Leave off for normal rotation.</span></label></div>
+      <div class="toggleRow" style="margin-top:4px;"><input type="checkbox" id="flyerNTK"><label for="flyerNTK" style="margin:0;font-size:15px;font-weight:600;">⭐ Don’t Miss This <span style="font-weight:400;color:var(--muted);font-size:12px;">— stays on screen. Leave off for normal rotation.</span></label></div>
+      <div class="toggleRow" style="margin-top:4px;"><input type="checkbox" id="flyerTakeover"><label for="flyerTakeover" style="margin:0;font-size:15px;font-weight:600;">📺 Screen Takeover <span style="font-weight:400;color:var(--muted);font-size:12px;">— this flyer is the most prominent and stays still; other flyers step aside (up to 2). The rest of the screen stays as usual.</span></label></div>
+      <div class="toggleRow" style="margin-top:4px;"><input type="checkbox" id="flyerShabbosMode"><label for="flyerShabbosMode" style="margin:0;font-size:15px;font-weight:600;">🕯 Shabbos Mode <span style="font-weight:400;color:var(--muted);font-size:12px;">— from candle lighting until Havdalah this flyer takes over the WHOLE screen. After Shabbos, the regular screens return.</span></label></div>
       <select id="flyerPriority" style="display:none"><option value="normal">normal</option><option value="high">high</option></select>
       <details class="advancedSchedule">
         <summary>More options (optional)</summary>
@@ -656,7 +676,7 @@
           <div class="field"><label>Stop showing after (optional date — it hides itself, never deleted)</label><input id="flyerExpires" type="date"></div>
           <div class="toggleRow" style="margin-top:14px;"><input type="checkbox" id="flyerShabbosOnly"><label for="flyerShabbosOnly" style="margin:0;font-size:14px;">🕯 Show only during Shabbos (candle lighting → havdalah) — other flyers pause until it ends</label></div>
           <div class="hint" style="margin-top:-6px;">Flyers with a date above come down on their own once that date is over. Use this only for flyers with no date. Expired flyers stay in the list so you can bring them back by changing the date.</div>
-          <div class="field"><label>How long to stay on screen (seconds)</label><input id="flyerDuration" type="number" min="3" max="120" placeholder="Default — 14s (22s for Need to Know)"></div>
+          <div class="field"><label>How long to stay on screen (seconds)</label><input id="flyerDuration" type="number" min="3" max="120" placeholder="Default — 14s (22s for Don’t Miss This)"></div>
           <div class="field">
             <label>Only show on certain days?</label>
             <div class="dayPicker" id="flyerDayPicker"></div>
@@ -1491,7 +1511,7 @@ const DEFAULT_HALACHA_SEASONS = {
 const HALACHA_OCCASIONS = [
   {id:'aseret_yemei_teshuva', label:'Aseret Yemei Teshuva', range:(hy)=>({start:new HDate(1,'Tishrei',hy), end:new HDate(10,'Tishrei',hy)})},
   {id:'sukkos', label:'Sukkos', range:(hy)=>({start:new HDate(15,'Tishrei',hy), end:new HDate(22,'Tishrei',hy)})},
-  {id:'chanukah', label:'Chanukah', range:(hy)=>{const start=new HDate(25,'Kislev',hy); return {start, end:start.add(7,'day')};}},
+  {id:'chanukah', label:'Chanukah', range:(hy)=>{const start=new HDate(25,'Kislev',hy); return {start:new HDate(17,'Kislev',hy), end:start.add(7,'day')};}},
   {id:'purim', label:'Purim', range:(hy)=>({start:new HDate(13,'Adar',hy), end:new HDate(15,'Adar',hy)})},
   {id:'pesach', label:'Pesach', range:(hy)=>({start:new HDate(15,'Nisan',hy), end:new HDate(22,'Nisan',hy)})},
   {id:'shavuos', label:'Shavuos', range:(hy)=>({start:new HDate(6,'Sivan',hy), end:new HDate(7,'Sivan',hy)})},
@@ -3531,7 +3551,9 @@ function nextCategory(avoid, slotIdx){
   let deck = catDecks[slotIdx] || [];
   let idx = deck.findIndex(c => pool.includes(c));
   if(idx < 0){
-    deck = shuffleArr(cats.flatMap(c => IMPORTANT_CATS.includes(c) ? [c, c] : [c]));
+    // Halacha gets extra tickets (a live Yom Tov/season set gets the most) so it comes up often.
+    const tix = c => c.startsWith('halachaSeason') ? 5 : (c === 'halacha' ? 3 : (IMPORTANT_CATS.includes(c) ? 2 : 1));
+    deck = shuffleArr(cats.flatMap(c => Array(tix(c)).fill(c)));
     idx = deck.findIndex(c => pool.includes(c));
   }
   catDecks[slotIdx] = deck;
@@ -3724,13 +3746,7 @@ function buildSpotlightItems(){
     rotating.push({key:'word:'+i, eyebrow:'Word', title:'Milah HaYom', body, accent:'var(--blue)', icon:'\u05D0'});
   });
 
-  (config.quoteBank || []).forEach((q, i)=>{
-    const parts = q.split(/\s*\((.*?)\)\s*$/);
-    const body = `<div class="thoughtBox">
-      <div class="thoughtText">\u201C${escapeHtml(parts[0])}\u201D</div>
-    </div>`;
-    rotating.push({key:'quote:'+i, eyebrow:'Thought', title:'Quotes', body, accent:'var(--green)', icon:'\u201C'});
-  });
+  // Quotes now scroll in the bottom ticker (see paintTicker).
 
   (config.waysBank || []).forEach((w, i)=>{
     rotating.push({key:'ways:'+i, eyebrow:'A Trait to Work On', title: w.trait, body: `<div class="qText">${escapeHtml(w.challenge)}</div>`, accent:'var(--pink)', icon:'\u25B3'});
@@ -3965,7 +3981,7 @@ function startRotation(){
 // only among active event flyers, weighted so a closer/high-priority event
 // shows up more often. If nothing's active it shows a simple empty state.
 const FLYER_DURATION = 14000;
-// Need to Know flyers get noticeably more time on screen than the fixed
+// Don’t Miss This flyers get noticeably more time on screen than the fixed
 // duration everything else gets — the whole point is giving people a real
 // chance to actually read it, not just notice it flash by.
 const NEED_TO_KNOW_FLYER_DURATION = 22000;
@@ -4016,12 +4032,12 @@ function isShabbosNow(){
   return false;
 }
 function flyerShabbosGate(f){
-  if(!isShabbosNow()) return !f.shabbosOnly;
-  if(f.shabbosOnly) return true;
+  if(!isShabbosNow()) return !(f.shabbosOnly||f.shabbosMode);
+  if((f.shabbosOnly||f.shabbosMode)) return true;
   // During Shabbos, regular flyers pause, but only if at least one live
   // Shabbos flyer exists to take over (otherwise nothing changes).
   const flyers = config ? normalizeStoredList(config.flyers) : [];
-  return !flyers.some(x => x && x.url && x.shabbosOnly && x.showOnBoard !== false && !flyerIsPast(x));
+  return !flyers.some(x => x && x.url && (x.shabbosOnly||x.shabbosMode) && x.showOnBoard !== false && !flyerIsPast(x));
 }
 
 function getActiveFlyers(){
@@ -4030,7 +4046,7 @@ function getActiveFlyers(){
   // from Firebase in a non-array shape (see normalizeStoredList) — neither
   // should be allowed to read as "this board has no flyers".
   const raw = config ? normalizeStoredList(config.flyers) : [];
-  return raw
+  const _act = raw
     .filter(f => f && f.url)
     .map((f,i)=>({...f, idx:i, target: flyerTarget(f)}))
     // Flyers explicitly turned off ("Show this flyer on the board" unchecked)
@@ -4083,6 +4099,16 @@ function getActiveFlyers(){
       return {...f, urgency: getCountdownUrgency(f.target), weight: urgencyMult * priorityMult * 3};
     })
     .sort((a,b)=> (a.target||Infinity) - (b.target||Infinity));
+  // SHABBOS MODE: while it's Shabbos (candle lighting -> havdalah), flyers marked Shabbos mode
+  // take over the WHOLE screen. Outside Shabbos they're hidden (see flyerShabbosGate) and the
+  // normal board returns.
+  const _sm = _act.filter(f => f.shabbosMode).slice(0,2);
+  if(document.body) document.body.classList.toggle('takeover', _sm.length > 0);
+  if(_sm.length) return _sm;
+  // SCREEN TAKEOVER: marked flyers (max 2) are the only flyers shown - big and still, never
+  // rotated out. The rest of the board (cards, photos, ticker) stays as normal.
+  const _tk = _act.filter(f => f.takeover).slice(0,2);
+  return _tk.length ? _tk : _act;
 }
 
 function formatRelativeTime(target){
@@ -4112,7 +4138,7 @@ function renderFlyerMarkup(item){
   // statement about the board — leave the cell blank rather than telling
   // the room to go add a flyer while other flyers are on screen next to it.
   if(!item) return '';
-  const badge = item.priority === 'high' ? `<div class="flyerNeedToKnowBadge"><span class="flyerNeedToKnowBadgeText">Need to Know</span></div>` : '';
+  const badge = item.priority === 'high' ? `<div class="flyerNeedToKnowBadge"><span class="flyerNeedToKnowBadgeText">Don’t Miss This</span></div>` : '';
   const caption = `
     <div class="photoCaptionBar flyerCaptionBar">
       <div class="flyerEventName">${escapeHtml(item.eventName || 'Upcoming Event')}</div>
@@ -4367,7 +4393,7 @@ function pickDistinctFlyers(pool, count, avoidUrls){
 // Decides which flyers show this cycle.
 //  - Up to MAX_FLYER_CELLS active flyers: ALL of them show at once, laid out
 //    for best fit, and nothing rotates.
-//  - More than that: Need to Know flyers get priority, the rest fill in by
+//  - More than that: Don’t Miss This flyers get priority, the rest fill in by
 //    weight (avoiding what was just up), and the panel rotates.
 let flyerTurnOffset = 0;
 function takeTurns(pool, count){
@@ -4380,8 +4406,8 @@ function takeTurns(pool, count){
 function planFlyerCells(activeFlyers, avoidUrls){
   if(activeFlyers.length === 0) return {mode:'empty', picks:[], rotates:false};
   if(activeFlyers.length <= MAX_FLYER_CELLS) return {mode:'grid', picks: activeFlyers, rotates:false};
-  // Need to Know flyers stay put; the rest take turns (round-robin) in the
-  // remaining slots. If there are more Need to Know flyers than slots, those
+  // Don’t Miss This flyers stay put; the rest take turns (round-robin) in the
+  // remaining slots. If there are more Don’t Miss This flyers than slots, those
   // are the ones that take turns.
   const ntk = activeFlyers.filter(f => f.priority === 'high');
   let picks;
@@ -4713,7 +4739,7 @@ function buildNewerPhotoItems(includeExtraInfoFlyers){
   return items;
 }
 
-// When 2+ Need to Know flyers are claiming the whole flyer panel for
+// When 2+ Don’t Miss This flyers are claiming the whole flyer panel for
 // themselves (see planFlyerCells), any Extra Info flyers that would
 // otherwise have shared that panel don't just disappear — they get mixed
 // into the bottom photo square's rotation instead (see
@@ -4905,7 +4931,7 @@ function handlePhotoImgError(img, cellIdx){
 const OLD_PHOTOS_CELL_INDEX = 0;
 // The photo squares stack top-to-bottom, so this is the last (bottom) one —
 // the only square Extra Info flyers are ever allowed to appear in while a
-// Need to Know flyer has taken over the main flyer panel (see
+// Don’t Miss This flyer has taken over the main flyer panel (see
 // buildExtraInfoFlyerPhotoItems). Keeps them out of the other squares
 // entirely rather than popping up anywhere in the "newer photos" rotation.
 const EXTRA_INFO_FLYER_CELL_INDEX = PHOTO_CELL_COUNT - 1;
@@ -5304,7 +5330,18 @@ const OLD_DEFAULT_TICKER = 'Welcome to the Derech Jumbotron \u2014 tap the gear 
 function paintTicker(){
   // Boards that still carry the old welcome message get the new default quote.
   if(!config.ticker || config.ticker.trim() === OLD_DEFAULT_TICKER || /Do what you can\.\u201d\s*\u2014\s*Arthur Ashe\s*$/.test(config.ticker.trim())) config.ticker = DEFAULT_CONFIG.ticker;
-  document.getElementById('tickerText').textContent = config.ticker || '';
+  // Announcement text first, then a fresh batch of 30 wise quotes (rotates daily).
+  const qs = (config.quoteBank || []).map(q => String(q).replace(/\s*\([^()]*\)\s*$/, '').trim()).filter(Boolean);
+  let quoteText = '';
+  if(qs.length){
+    const day = Math.floor(Date.now()/86400000), take = Math.min(30, qs.length), start = (day*take) % qs.length;
+    const pick = []; for(let i=0;i<take;i++) pick.push('\u201C'+qs[(start+i)%qs.length]+'\u201D');
+    quoteText = pick.join('   \u2736   ');
+  }
+  const el = document.getElementById('tickerText');
+  const full = [config.ticker || '', quoteText].filter(Boolean).join('   \u2736   ');
+  el.textContent = full;
+  el.style.animationDuration = Math.max(30, Math.round(full.length * 0.11)) + 's';
 }
 function paintDayBadge(){
   const d = new Date();
@@ -5617,9 +5654,10 @@ function populateModal(){
           <div class="flyerSummaryInfo">
             <div class="flyerSummaryName">${escapeHtml(f.eventName || 'Untitled flyer')}</div>
             <div class="flyerSummaryMeta">
-              ${f.showOnBoard===false ? '🚫 Not shown on board &nbsp;· ' : (f.startsOn && new Date(f.startsOn+'T'+(f.startTime||'00:00')+':00') > new Date() ? '🗓 Starts '+escapeHtml(f.startsOn)+(f.startTime?' '+escapeHtml(formatTimeOfDay(f.startTime)):'')+' &nbsp;· ' : (isActive ? '● Live now &nbsp;' : (flyerIsPast(f) ? '⌛ Expired — hidden &nbsp;· ' : '')))}${target ? escapeHtml(formatRelativeTime(target)) : 'No date set'}${f.priority==='high' ? ' &nbsp;· Need to Know' : ''}${f.durationSec ? ` &nbsp;· ${f.durationSec}s` : ''}${f.days && f.days.length ? ` &nbsp;· ${f.days.slice().sort().map(d=>FLYER_DAY_LABELS[d]).join(', ')} only` : ''}${(f.startTime || f.endTime) ? ` &nbsp;· ${f.startTime ? formatTimeOfDay(f.startTime) : 'anytime'}\u2013${f.endTime ? formatTimeOfDay(f.endTime) : 'anytime'}` : ''}
+              ${f.showOnBoard===false ? '🚫 Not shown on board &nbsp;· ' : (f.startsOn && new Date(f.startsOn+'T'+(f.startTime||'00:00')+':00') > new Date() ? '🗓 Starts '+escapeHtml(f.startsOn)+(f.startTime?' '+escapeHtml(formatTimeOfDay(f.startTime)):'')+' &nbsp;· ' : (isActive ? '● Live now &nbsp;' : (flyerIsPast(f) ? '⌛ Expired — hidden &nbsp;· ' : '')))}${target ? escapeHtml(formatRelativeTime(target)) : 'No date set'}${f.priority==='high' ? ' &nbsp;· Don’t Miss This' : ''}${f.durationSec ? ` &nbsp;· ${f.durationSec}s` : ''}${f.days && f.days.length ? ` &nbsp;· ${f.days.slice().sort().map(d=>FLYER_DAY_LABELS[d]).join(', ')} only` : ''}${(f.startTime || f.endTime) ? ` &nbsp;· ${f.startTime ? formatTimeOfDay(f.startTime) : 'anytime'}\u2013${f.endTime ? formatTimeOfDay(f.endTime) : 'anytime'}` : ''}
             </div>
           </div>
+          <button type="button" class="miniBtn takeoverBtn ${f.takeover ? 'danger' : 'neutral'}" data-flyer-takeover="${i}">📺 ${f.takeover ? 'Takeover ON' : 'Screen takeover'}</button><button type="button" class="miniBtn takeoverBtn ${f.shabbosMode ? 'danger' : 'neutral'}" data-flyer-shabbosmode="${i}">🕯 ${f.shabbosMode ? 'Shabbos mode ON' : 'Shabbos mode'}</button>
           <div class="flyerSummaryChevron">▾</div>
         </div>
         <button class="rmBtn" data-flyer-delete-start="${i}" title="Delete this flyer">✕</button>
@@ -5653,8 +5691,8 @@ function populateModal(){
           <div class="hint" style="margin-top:-6px;">Uncheck to keep this flyer saved without posting it.</div>
           <div class="toggleRow" style="margin-top:14px;"><input type="checkbox" data-field="flyerShowCountdownEdit" data-idx="${i}" id="flyerShowCountdownEdit${i}" ${f.showCountdown ? 'checked' : ''}><label for="flyerShowCountdownEdit${i}" style="margin:0;font-size:14px;">Also show a countdown chip for this on the sidebar</label></div>
           <div class="field"><label>Countdown / Caption Name (only needed if you turned that on above)</label><input data-field="flyerName" data-idx="${i}" value="${escapeAttr(f.eventName||'')}" placeholder="e.g. Shabbaton in the Old City"></div>
-          <div class="toggleRow"><input type="checkbox" id="ntk${i}" data-field="flyerPriorityEdit" data-idx="${i}" ${f.priority==='high' ? 'checked':''}><label for="ntk${i}" style="margin:0;font-size:14px;font-weight:600;">⭐ Need to Know <span style="font-weight:400;color:var(--muted);font-size:12px;">(off = normal rotation)</span></label></div>
-          <div class="field"><label>How long to stay on screen (seconds)</label><input type="number" min="3" max="120" data-field="flyerDurationEdit" data-idx="${i}" value="${f.durationSec ? escapeAttr(String(f.durationSec)) : ''}" placeholder="Default — 14s (22s for Need to Know)"></div>
+          <div class="toggleRow"><input type="checkbox" id="ntk${i}" data-field="flyerPriorityEdit" data-idx="${i}" ${f.priority==='high' ? 'checked':''}><label for="ntk${i}" style="margin:0;font-size:14px;font-weight:600;">⭐ Don’t Miss This <span style="font-weight:400;color:var(--muted);font-size:12px;">(off = normal rotation)</span></label></div>
+          <div class="field"><label>How long to stay on screen (seconds)</label><input type="number" min="3" max="120" data-field="flyerDurationEdit" data-idx="${i}" value="${f.durationSec ? escapeAttr(String(f.durationSec)) : ''}" placeholder="Default — 14s (22s for Don’t Miss This)"></div>
           <details class="advancedSchedule" ${(f.days && f.days.length) || f.startTime || f.startsOn || f.endTime ? 'open' : ''}>
             <summary>Advanced: only certain days or times (optional — this flyer shows all the time by default)</summary>
             <div class="advancedScheduleBody">
@@ -5876,6 +5914,25 @@ function bindDynamicHandlers(){
     };
   });
 }
+
+document.querySelectorAll('[data-flyer-shabbosmode]').forEach(btn=>{
+    btn.onclick = (e)=>{
+      e.stopPropagation();
+      syncFormToConfig();
+      const f = config.flyers[Number(btn.dataset.flyerShabbosmode)];
+      if(f) f.shabbosMode = !f.shabbosMode;
+      populateModal();
+    };
+  });
+  document.querySelectorAll('[data-flyer-takeover]').forEach(btn=>{
+    btn.onclick = (e)=>{
+      e.stopPropagation();
+      syncFormToConfig();
+      const f = config.flyers[Number(btn.dataset.flyerTakeover)];
+      if(f) f.takeover = !f.takeover;
+      populateModal();
+    };
+  });
 
 document.getElementById('loadBackups').onclick = renderBackupsList;
 document.getElementById('addTeam').onclick = ()=>{
@@ -6262,6 +6319,8 @@ function resetFlyerForm(){
   flyerUrlPreviewWrap.style.display = 'none';
   const ex = document.getElementById('flyerExpires'); if(ex) ex.value = '';
   const sbo = document.getElementById('flyerShabbosOnly'); if(sbo) sbo.checked = false;
+  const tko = document.getElementById('flyerTakeover'); if(tko) tko.checked = false;
+  const smo = document.getElementById('flyerShabbosMode'); if(smo) smo.checked = false;
   flyerMulti = [];
 }
 
@@ -6358,13 +6417,15 @@ document.getElementById('addFlyer').onclick = async ()=>{
 
   const expiresOn = (document.getElementById('flyerExpires') || {}).value || null;
   const shabbosOnly = !!(document.getElementById('flyerShabbosOnly') || {}).checked;
+  const takeover = !!(document.getElementById('flyerTakeover') || {}).checked;
+  const shabbosMode = !!(document.getElementById('flyerShabbosMode') || {}).checked;
   if(flyerMulti.length){
     status.textContent = 'Finishing uploads…';
     let urls;
     try{ urls = await Promise.all(flyerMulti.map(m=>m.promise)); }
     catch(e){ status.textContent = (e && e.message) || 'One of the uploads failed — re-pick the files and try again'; return; }
     syncFormToConfig();
-    urls.forEach((u,i)=> config.flyers.push({eventName, url:u, type: flyerMulti[i].isPdf ? 'pdf' : 'image', eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly}));
+    urls.forEach((u,i)=> config.flyers.push({eventName, url:u, type: flyerMulti[i].isPdf ? 'pdf' : 'image', eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly, takeover, shabbosMode}));
     resetFlyerForm();
     await quickSaveIndicator('Saving…', 'flyerStatus');
     populateModal();
@@ -6398,7 +6459,7 @@ document.getElementById('addFlyer').onclick = async ()=>{
   if(!flyerPickedFile) url = normalizeMediaUrl(url, type === 'pdf');
 
   syncFormToConfig();
-  config.flyers.push({eventName, url, type, eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly});
+  config.flyers.push({eventName, url, type, eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly, takeover, shabbosMode});
   resetFlyerForm();
   await quickSaveIndicator('Saving…', 'flyerStatus');
   populateModal();
