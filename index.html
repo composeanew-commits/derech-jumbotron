@@ -122,6 +122,7 @@
      fill/contain sizing so a PDF page looks identical to a normal flyer
      image, just flipping between pages on its own timer (see
      initFlyerPdfCell). */
+  .flyerCell iframe.flyerHtmlFrame{width:100%;height:100%;border:0;background:#fff;display:block;pointer-events:none;}
   .flyerCell canvas.flyerPdfCanvas{width:100%;height:100%;object-fit:contain;background:#0E0C1B;display:block;}
   .flyerPdfPageIndicator{position:absolute;bottom:10px;right:10px;z-index:2;
     font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.5px;
@@ -641,12 +642,13 @@
       <button type="button" class="addBtn" id="copyLastFlyer" style="margin:0 0 12px 0;">↺ Copy last flyer's settings onto this one</button>
       <label style="display:block;font-size:12px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;" id="flyerFileLabelHeading">Flyer Image</label>
       <div class="fileDrop" id="flyerFileDrop">
-        <input type="file" id="flyerFile" accept="image/*,application/pdf" multiple>
-        <span id="flyerFileLabel">📎 Tap to choose a photo from this device</span>
+        <input type="file" id="flyerFile" accept="image/*,application/pdf,text/html,.html,.htm" multiple>
+        <span id="flyerFileLabel">📎 Tap to choose a photo, PDF, or HTML site from this device</span>
       </div>
       <div class="uploadDivider">or paste a link instead</div>
       <div class="field" style="display:none"><label>Flyer type</label>
         <select id="flyerType">
+          <option value="html">html</option>
           <option value="image">Image — one picture</option>
           <option value="pdf">PDF — multiple pages, flips through them on its own</option>
         </select>
@@ -839,8 +841,26 @@
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+// Offline helper: lets the browser keep a saved copy of the board so it can restart without internet.
+if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+</script>
 <script type="module">
-import { HDate, HebrewCalendar, Location, Zmanim, flags } from 'https://esm.run/@hebcal/core';
+// OFFLINE-SAFE LIBRARY LOAD: this used to be a single hard import from one
+// server — if that server (or the internet) was unreachable, the ENTIRE board
+// failed to start and the screen stayed blank. Now it tries several sources,
+// and the board still starts even if none answer.
+let HDate, HebrewCalendar, Location, Zmanim, flags;
+{
+  let mod = null;
+  for(const u of ['https://esm.run/@hebcal/core','https://cdn.jsdelivr.net/npm/@hebcal/core/+esm','https://esm.sh/@hebcal/core']){
+    try{ const m = await import(u); if(m && m.HDate){ mod = m; break; } }catch(e){ console.warn('Hebrew calendar library failed from', u); }
+  }
+  if(mod){ ({HDate, HebrewCalendar, Location, Zmanim, flags} = mod); }
+  else console.warn('Hebrew calendar library unavailable — running without it');
+}
 
 if(window.pdfjsLib){
   window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -2551,6 +2571,12 @@ Object.assign(YAHRZEIT_BLURB_OVERLAY, YAHRZEIT_BLURB_OVERLAY4);
   Object.assign(YAHRZEIT_BLURB_OVERLAY, BL);
   Object.keys(PH).forEach(k=>{ if(!YAHRZEIT_WIKI[k]) YAHRZEIT_WIKI[k]=PH[k]; });
 })();
+// ---- More photo lookups (v3): extra name -> Wikipedia article mappings.
+// Only fills gaps; anything already mapped, or added in Settings, wins.
+(function(){
+  const MORE = {"Rav Moshe Feinstein": "Moshe Feinstein", "Rabbi Shimon Bar Yochai": "Shimon bar Yochai", "Rav Yosef Shalom Elyashiv": "Yosef Shalom Elyashiv", "Sarah Schenirer": "Sarah Schenirer", "Rav Mordechai Yosef Leiner of Izhbitza": "Mordechai Yosef Leiner", "Rav Yaakov Leiner of Izhbitza": "Yaakov Leiner", "Rav Tzvi Elimelech of Dinov": "Tzvi Elimelech Shapira of Dinov", "Rav Yaakov Abuchatzeira (Abir Yaakov)": "Yaakov Abuhatzeira", "Rav Meshulam Zusha of Hanipol": "Meshullam Zusha of Hanipol", "Rav Levi Yitzchak Schneerson": "Levi Yitzchak Schneerson", "Rabbi Meir Baal HaNess": "Meir Baal HaNes", "Rav Menachem Mendel of Rimanov": "Menachem Mendel of Rimanov", "Rav Naftali Tzvi of Ropshitz": "Naftali Zvi Horowitz of Ropshitz", "The Yismach Moshe": "Moshe Teitelbaum", "The Pri Tzaddik": "Tzadok HaKohen of Lublin", "Rav Yechezkel Sarna": "Yechezkel Sarna", "The Rivash": "Isaac ben Sheshet Perfet", "The Slonimer Rebbe, Rav Sholom Noach Brezovsky": "Shalom Noach Berezovsky", "Rav Simcha Zissel Ziv": "Simcha Zissel Ziv", "Rav Yitzchak Blazer": "Yitzchak Blazer", "Rav Yaakov Culi": "Jacob Culi", "Rav Ephraim Zalman Margolies": "Ephraim Zalman Margolies", "Rav Yisrael Zev Gustman": "Yisrael Zev Gustman", "Rav Shlomo Kluger": "Shlomo Kluger", "The Maor VaShemesh": "Kalonymus Kalman Epstein", "Rav Kalonymus Kalman Epstein of Krakow": "Kalonymus Kalman Epstein", "Rav Baruch Frankel-Teomim": "Baruch Frankel-Teomim", "The Malbim": "Malbim", "The Yaavetz, Rav Yaakov Emden": "Jacob Emden", "Rabbi Chaninah ben Tradyon": "Hanina ben Teradion", "Rav Yonatan ben Uziel": "Jonathan ben Uzziel", "The Gerrer Rebbe, Rav Yisroel Alter": "Yisrael Alter", "The Pnei Menachem, Seventh Gerrer Rebbe": "Pinchas Menachem Alter", "Rav Yaakov Yitzchak HaLevi Ruderman": "Yaakov Yitzchok Ruderman", "Rav Moshe Aaron Stern": "Moshe Aaron Stern", "The Maharam of Lublin": "Meir Lublin", "The Shoel U'Meishiv": "Joseph Saul Nathansohn", "Rav Chaim Kreiswirth": "Chaim Kreiswirth", "Rav Nochum Partzovitz": "Nochum Partzovitz", "Rav Chaim Berlin": "Chaim Berlin", "Rav Ezra Attiah": "Ezra Attiah", "Rav Avrohom Grodzinski, Toras Avrohom": "Avraham Grodzinski", "Rav Yitzchak Nissim": "Yitzhak Nissim", "The Rama MiPano": "Menahem Azariah da Fano", "The Megaleh Amukos": "Nathan Nata Spira", "The Mordechai": "Mordechai ben Hillel", "Rav Pinchos of Koritz": "Pinchas Shapiro of Koretz", "Rav Hillel of Paritch": "Hillel Paritcher", "The Yetev Lev of Sighet": "Yekusiel Yehudah Teitelbaum", "Rav Baruch of Medzhibozh": "Baruch of Medzhybizh", "Hacham Samuel David Luzzatto (Shadal)": "Samuel David Luzzatto", "Hacham David Ben Zimra (The Radbaz)": "David ibn Abi Zimra", "Hacham Yehuda Alkalai": "Judah Alkalai", "Hacham Samuel de Medina (Maharashdam)": "Samuel de Medina", "Hacham Avraham Azulai": "Abraham Azulai", "Hacham Eliezer Papo": "Eliezer Papo", "Hacham Yehuda Leon Ashkenazi (Manitou)": "Léon Ashkenazi"};
+  Object.keys(MORE).forEach(k=>{ if(!YAHRZEIT_WIKI[k]) YAHRZEIT_WIKI[k] = MORE[k]; });
+})();
 const YZ_WIKI_CACHE_KEY = 'derechYzWikiPhotos4';
 function yzWikiCache(){ try{ return JSON.parse(localStorage.getItem(YZ_WIKI_CACHE_KEY)||'{}'); }catch(e){ return {}; } }
 async function prefetchYahrzeitWikiPhotos(onNew){
@@ -3074,7 +3100,17 @@ let usingLocalFallback = false;
 function fallbackToLocalConfig(reason){
   if(hasLoadedOnce) return;
   if(reason) console.warn('Falling back to local-only mode:', reason);
-  config = structuredClone(DEFAULT_CONFIG);
+  // Prefer the last board this screen successfully showed (saved on every
+  // good sync) over bare defaults, so a restart while the internet is down
+  // still comes back with the flyers/photos/schedule instead of a blank
+  // board. Saving stays disabled in fallback mode (usingLocalFallback), so
+  // this older copy can never overwrite the real shared data.
+  let restored = null;
+  try{
+    const raw = localStorage.getItem('derechLastGoodConfig');
+    if(raw) restored = mergeStoredConfig(JSON.parse(raw));
+  }catch(e){ restored = null; }
+  config = restored || structuredClone(DEFAULT_CONFIG);
   usingLocalFallback = true;
   hasLoadedOnce = true;
   resolveFirstLoad();
@@ -4134,6 +4170,20 @@ function pickWeightedFlyer(flyers){
   return flyers[flyers.length - 1];
 }
 
+// Decodes an uploaded .html file (stored as a base64 data URL) back to text.
+function htmlFromDataUrl(u){
+  try{
+    const b64 = u.slice(u.indexOf(',')+1);
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }catch(e){ return '<p style="font:20px sans-serif;padding:20px">Could not read this page</p>'; }
+}
+function flyerKindOfFile(file){
+  if(file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf';
+  if(file.type === 'text/html' || /\.html?$/i.test(file.name)) return 'html';
+  return 'image';
+}
 function renderFlyerMarkup(item){
   // An individual cell coming up empty is a glitch in the plan, not a
   // statement about the board — leave the cell blank rather than telling
@@ -4153,6 +4203,13 @@ function renderFlyerMarkup(item){
     return `
       <canvas class="flyerPdfCanvas"></canvas>
       <div class="flyerPdfPageIndicator" style="display:none;"></div>
+      ${badge}${caption}`;
+  }
+  if(item.type === 'html'){
+    const u = String(item.url||'');
+    const attr = /^data:text\/html/i.test(u) ? `srcdoc="${escapeAttr(htmlFromDataUrl(u))}"` : `src="${escapeAttr(u)}"`;
+    return `
+      <iframe class="flyerHtmlFrame" sandbox="allow-scripts" scrolling="no" ${attr}></iframe>
       ${badge}${caption}`;
   }
   return `
@@ -4294,10 +4351,10 @@ const FLYER_GAP = 12;
 let flyerAspectCache = {};      // url -> width/height
 let flyerCurrentPicks = [];
 function setFlyerAspect(url, w, h){ if(url && w > 0 && h > 0) flyerAspectCache[url] = w / h; }
-function getFlyerAspect(f){ return flyerAspectCache[f.url] || (f.type === 'pdf' ? 0.77 : 1.3); }
+function getFlyerAspect(f){ return flyerAspectCache[f.url] || (f.type === 'pdf' ? 0.77 : f.type === 'html' ? 1.78 : 1.3); }
 
 function preloadFlyerAspects(picks){
-  const todo = picks.filter(f => f.type !== 'pdf' && !flyerAspectCache[f.url]);
+  const todo = picks.filter(f => f.type !== 'pdf' && f.type !== 'html' && !flyerAspectCache[f.url]);
   if(!todo.length) return Promise.resolve();
   return Promise.race([
     Promise.all(todo.map(f => new Promise(res => {
@@ -5503,10 +5560,10 @@ function syncFormToConfig(){
   document.querySelectorAll('[data-field="cdDate"]').forEach(el=> config.countdowns[Number(el.dataset.idx)].date = el.value);
   document.querySelectorAll('[data-field="cdTime"]').forEach(el=> config.countdowns[Number(el.dataset.idx)].time = el.value);
   document.querySelectorAll('[data-field="flyerName"]').forEach(el=> config.flyers[Number(el.dataset.idx)].eventName = el.value);
-  document.querySelectorAll('[data-field="flyerTypeEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].type = el.value === 'pdf' ? 'pdf' : 'image');
+  document.querySelectorAll('[data-field="flyerTypeEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].type = (el.value === 'pdf' || el.value === 'html') ? el.value : 'image');
   document.querySelectorAll('[data-field="flyerUrlEdit"]').forEach(el=>{
     const f = config.flyers[Number(el.dataset.idx)];
-    f.url = normalizeMediaUrl(el.value, f.type === 'pdf');
+    f.url = f.type === 'html' ? el.value.trim() : normalizeMediaUrl(el.value, f.type === 'pdf');
   });
   document.querySelectorAll('[data-field="flyerDateEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].eventDate = el.value);
   document.querySelectorAll('[data-field="flyerTimeEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].eventTime = el.value);
@@ -5658,7 +5715,9 @@ function populateModal(){
       div.className = 'listItem flyerListItem' + (state.expanded ? ' expanded' : '');
       div.innerHTML = `
         <div class="flyerSummaryRow" data-flyer-toggle="${i}">
-          ${f.type === 'pdf'
+          ${f.type === 'html'
+            ? `<div class="flyerThumbSmall empty">🌐 Site</div>`
+            : f.type === 'pdf'
             ? `<div class="flyerThumbSmall empty">📄 PDF</div>`
             : f.url
               ? `<img class="flyerThumbSmall" data-thumb-idx="${i}" src="${escapeAttr(f.url)}">`
@@ -5685,10 +5744,11 @@ function populateModal(){
             <select data-field="flyerTypeEdit" data-idx="${i}">
               <option value="image" ${f.type!=='pdf' ? 'selected':''}>Image — one picture</option>
               <option value="pdf" ${f.type==='pdf' ? 'selected':''}>PDF — multiple pages, flips through them on its own</option>
+              <option value="html" ${f.type==='html' ? 'selected':''}>Web page — an HTML site</option>
             </select>
           </div>
           <div class="fileDrop" data-flyer-file-drop="${i}">
-            <input type="file" accept="image/*,application/pdf" data-flyer-file-input="${i}">
+            <input type="file" accept="image/*,application/pdf,text/html,.html,.htm" data-flyer-file-input="${i}">
             <span data-flyer-file-label="${i}">📎 Replace the picture (keeps all its settings)</span>
           </div>
           <div class="uploadDivider">or edit the link</div>
@@ -5738,7 +5798,8 @@ function populateModal(){
           const file = editFileInput.files && editFileInput.files[0];
           if(!file) return;
           const urlInput = div.querySelector(`[data-field="flyerUrlEdit"][data-idx="${i}"]`);
-          const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+          const kind = flyerKindOfFile(file);
+          const isPdf = kind !== 'image';
           editFileDrop.classList.add('hasFile');
           if(isPdf && file.size > FLYER_PDF_HARD_LIMIT_BYTES){
             editFileLabel.textContent = `⚠ That PDF is ${(file.size/1024/1024).toFixed(1)}MB — too big to embed directly. Host it somewhere (Google Drive works) and paste the link instead.`;
@@ -5751,7 +5812,7 @@ function populateModal(){
             if(urlInput) urlInput.value = newUrl;
             syncFormToConfig();
             config.flyers[i].url = newUrl;
-            config.flyers[i].type = isPdf ? 'pdf' : 'image';
+            config.flyers[i].type = kind;
             const thumb = div.querySelector(`[data-thumb-idx="${i}"]`);
             if(thumb) thumb.src = newUrl;
             editFileLabel.textContent = 'Publishing…';
@@ -6031,7 +6092,7 @@ if(flyerFileDrop){
   flyerFileDrop.onclick = ()=> flyerFileInput.click();
   flyerFileInput.onchange = ()=>{
     flyerPickedFile = flyerFileInput.files && flyerFileInput.files[0];
-    const isPdf = flyerTypeSelect && flyerTypeSelect.value === 'pdf';
+    const isPdf = flyerTypeSelect && (flyerTypeSelect.value === 'pdf' || flyerTypeSelect.value === 'html');
     const wrap = document.getElementById('flyerUrlPreviewWrap');
     const img = document.getElementById('flyerUrlPreviewImg');
     const msg = document.getElementById('flyerUrlPreviewMsg');
@@ -6057,7 +6118,7 @@ if(flyerFileDrop){
         const big = flyerPickedFile.size > FLYER_PDF_SOFT_WARN_BYTES;
         msg.textContent = big
           ? `✓ ${(flyerPickedFile.size/1024/1024).toFixed(1)}MB selected — ready to upload. That's sizable to embed directly; a pasted link syncs to every screen faster if you have one handy.`
-          : `✓ PDF selected (${(flyerPickedFile.size/1024/1024).toFixed(1)}MB) — ready to upload.`;
+          : `✓ ${flyerTypeSelect.value==='html' ? 'Web page' : 'PDF'} selected (${(flyerPickedFile.size/1024/1024).toFixed(1)}MB) — ready to upload.`;
         msg.style.color = 'var(--green)';
       } else {
         // Show a local preview of the picked photo — same confirmation look
@@ -6379,8 +6440,9 @@ document.getElementById('flyerNTK').onchange = function(){ document.getElementBy
       const st = document.getElementById('flyerStatus');
       flyerPickedFile = null;
       flyerMulti = Array.from(flyerFileInput.files).map(file=>{
-        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-        const m = {file, isPdf, done:false};
+        const kind = flyerKindOfFile(file);
+        const isPdf = kind !== 'image';
+        const m = {file, isPdf, kind, done:false};
         m.promise = (isPdf ? fileToDataUrl(file) : uploadImageToImgbb(file)).then(u=>{ m.done = true; updateMultiStatus(); return u; });
         m.promise.catch(()=>{});
         return m;
@@ -6392,12 +6454,12 @@ document.getElementById('flyerNTK').onchange = function(){ document.getElementBy
       updateMultiStatus();
       return;
     }
-    if(f && flyerTypeSelect) flyerTypeSelect.value = (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) ? 'pdf' : 'image';
+    if(f && flyerTypeSelect) flyerTypeSelect.value = flyerKindOfFile(f);
     orig();
     if(!flyerPickedFile) return;
     const status = document.getElementById('flyerStatus');
-    const isPdf = flyerTypeSelect.value === 'pdf';
-    status.textContent = isPdf ? 'Reading PDF…' : 'Uploading photo…';
+    const isPdf = flyerTypeSelect.value !== 'image';
+    status.textContent = isPdf ? 'Reading file…' : 'Uploading photo…';
     const p = isPdf ? fileToDataUrl(flyerPickedFile) : uploadImageToImgbb(flyerPickedFile);
     flyerUploadPromise = p;
     p.then(u=>{ if(flyerUploadPromise !== p) return; flyerUploadedUrl = u; status.textContent = '✓ Uploaded — add the date if you want, then tap Save & Publish'; })
@@ -6408,7 +6470,7 @@ document.getElementById('flyerNTK').onchange = function(){ document.getElementBy
 document.getElementById('addFlyer').onclick = async ()=>{
   const eventName = document.getElementById('flyerEventName').value.trim();
   let url = document.getElementById('flyerUrl').value.trim();
-  const type = (flyerTypeSelect && flyerTypeSelect.value === 'pdf') || (!flyerPickedFile && /\.pdf(\?|#|$)/i.test(url)) ? 'pdf' : 'image';
+  const type = (flyerTypeSelect && flyerTypeSelect.value === 'html') ? 'html' : ((flyerTypeSelect && flyerTypeSelect.value === 'pdf') || (!flyerPickedFile && /\.pdf(\?|#|$)/i.test(url)) ? 'pdf' : 'image');
   const eventDate = document.getElementById('flyerDate').value;
   const eventTime = document.getElementById('flyerTime').value;
   const priority = document.getElementById('flyerPriority').value;
@@ -6438,7 +6500,7 @@ document.getElementById('addFlyer').onclick = async ()=>{
     try{ urls = await Promise.all(flyerMulti.map(m=>m.promise)); }
     catch(e){ status.textContent = (e && e.message) || 'One of the uploads failed — re-pick the files and try again'; return; }
     syncFormToConfig();
-    urls.forEach((u,i)=> config.flyers.push({eventName, url:u, type: flyerMulti[i].isPdf ? 'pdf' : 'image', eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly, takeover, shabbosMode}));
+    urls.forEach((u,i)=> config.flyers.push({eventName, url:u, type: flyerMulti[i].kind, eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly, takeover, shabbosMode}));
     resetFlyerForm();
     await quickSaveIndicator('Saving…', 'flyerStatus');
     populateModal();
@@ -6459,7 +6521,7 @@ document.getElementById('addFlyer').onclick = async ()=>{
       status.textContent = e.message || 'Upload failed — try pasting a link instead';
       return;
     }
-  } else if(flyerPickedFile && type === 'pdf'){
+  } else if(flyerPickedFile && (type === 'pdf' || type === 'html')){
     status.textContent = 'Reading PDF…';
     try{
       url = flyerUploadedUrl || await (flyerUploadPromise || fileToDataUrl(flyerPickedFile));
@@ -6469,7 +6531,7 @@ document.getElementById('addFlyer').onclick = async ()=>{
     }
   }
 
-  if(!flyerPickedFile) url = normalizeMediaUrl(url, type === 'pdf');
+  if(!flyerPickedFile && type !== 'html') url = normalizeMediaUrl(url, type === 'pdf');
 
   syncFormToConfig();
   config.flyers.push({eventName, url, type, eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly, takeover, shabbosMode});
@@ -6730,8 +6792,22 @@ async function startBoard(){
   // full navigation with a cache-busting query param so the tab always
   // ends up on whatever is currently live on GitHub Pages, not a cached
   // copy of the old page.
-  setInterval(()=>{
+  // OFFLINE-SAFE: if the internet is down at that moment, reloading would
+  // replace the board with the browser's "no internet" dinosaur page. So we
+  // first confirm the page can actually be fetched; if not, we simply stay
+  // on the current display and try again at the next interval.
+  setInterval(async ()=>{
     if(isShabbosNow()) return;   // stay perfectly steady during Shabbos
+    if(navigator.onLine === false) return;
+    if(/^https?:/.test(location.protocol)){
+      try{
+        const ctrl = new AbortController();
+        const t = setTimeout(()=> ctrl.abort(), 8000);
+        const r = await fetch(location.pathname + '?v=' + Date.now(), {method:'HEAD', cache:'no-store', signal: ctrl.signal});
+        clearTimeout(t);
+        if(!r || !r.ok) return;
+      }catch(e){ return; }
+    }
     location.href = location.pathname + '?v=' + Date.now();
   }, 15*60*1000);
 }
