@@ -653,7 +653,7 @@
           <option value="pdf">PDF — multiple pages, flips through them on its own</option>
         </select>
       </div>
-      <div class="field"><input id="flyerUrl" placeholder="Image or PDF URL"></div>
+      <div class="field"><input id="flyerUrl" placeholder="Image, PDF, or website link (e.g. a Derech HQ screen)"></div>
       <div id="flyerPdfHint" class="hint" style="display:none;margin-top:-6px;">Big PDF (lots of high-res pages)? Pasting a link instead keeps it off the shared board's data — a direct upload embeds the whole file, which is fine for a typical flyer but adds to what every screen has to sync.</div>
       <div id="flyerUrlPreviewWrap" style="display:none;margin:-4px 0 14px 0;">
         <img id="flyerUrlPreviewImg" style="max-width:100%;max-height:160px;border-radius:8px;border:1px solid var(--line);display:block;">
@@ -4208,7 +4208,7 @@ function renderFlyerMarkup(item){
     const u = String(item.url||'');
     const attr = /^data:text\/html/i.test(u) ? `srcdoc="${escapeAttr(htmlFromDataUrl(u))}"` : `src="${escapeAttr(u)}"`;
     return `
-      <iframe class="flyerHtmlFrame" sandbox="allow-scripts" scrolling="no" ${attr}></iframe>
+      <iframe class="flyerHtmlFrame" sandbox="${/^data:text\/html/i.test(u) ? 'allow-scripts' : 'allow-scripts allow-same-origin'}" scrolling="no" referrerpolicy="no-referrer" ${attr}></iframe>
       ${badge}${caption}`;
   }
   return `
@@ -6469,7 +6469,11 @@ document.getElementById('flyerNTK').onchange = function(){ document.getElementBy
 document.getElementById('addFlyer').onclick = async ()=>{
   const eventName = document.getElementById('flyerEventName').value.trim();
   let url = document.getElementById('flyerUrl').value.trim();
-  const type = (flyerTypeSelect && flyerTypeSelect.value === 'html') ? 'html' : ((flyerTypeSelect && flyerTypeSelect.value === 'pdf') || (!flyerPickedFile && /\.pdf(\?|#|$)/i.test(url)) ? 'pdf' : 'image');
+  // A pasted link that is clearly neither an image nor a PDF is a live website.
+  const looksLikeSite = !flyerPickedFile && /^https?:\/\//i.test(url)
+    && !/\.(png|jpe?g|gif|webp|avif|svg|bmp|pdf)(\?|#|$)/i.test(url)
+    && !/(imgur\.com|ibb\.co|imgbb\.com|postimg\.cc|googleusercontent\.com|drive\.google\.com|dropbox\.com|cloudinary\.com|firebasestorage|wikimedia\.org)/i.test(url);
+  const type = ((flyerTypeSelect && flyerTypeSelect.value === 'html') || looksLikeSite) ? 'html' : ((flyerTypeSelect && flyerTypeSelect.value === 'pdf') || (!flyerPickedFile && /\.pdf(\?|#|$)/i.test(url)) ? 'pdf' : 'image');
   const eventDate = document.getElementById('flyerDate').value;
   const eventTime = document.getElementById('flyerTime').value;
   const priority = document.getElementById('flyerPriority').value;
