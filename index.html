@@ -271,12 +271,12 @@
   #spotlightCard0{flex:2.2;}
   /* Yahrzeit box = the size of two normal boxes; the mixed box below it is one. */
   #spotlightCard1{flex:2;}
-  #spotlightCard1 .yzPhoto,#spotlightCard1 .yzInitials{width:92px;height:92px;font-size:40px;}
+  #spotlightCard1 .yzPhoto,#spotlightCard1 .yzInitials{width:76px;height:76px;font-size:40px;}
   #spotlightCard1 .yzHead{gap:16px;margin-bottom:12px;}
-  #spotlightCard1 .yzHead .widgetTitle{font-size:21px;}
-  #spotlightCard1 .yzScroll .qText{font-size:16px !important;line-height:1.45;}
-  #spotlightCard1 .yzScroll .qText.long{font-size:14px !important;line-height:1.4;}
-  #spotlightCard1 .yzScroll .qText.xlong{font-size:12.5px !important;line-height:1.35;}
+  
+  #spotlightCard1 .yzScroll .qText{font-size:14.5px !important;line-height:1.45;}
+  #spotlightCard1 .yzScroll .qText.long{font-size:13px !important;line-height:1.4;}
+  #spotlightCard1 .yzScroll .qText.xlong{font-size:11.5px !important;line-height:1.35;}
   .yzScroll .qText.long{font-size:11px !important;}
   .yzScroll .qText.xlong{font-size:10px !important;}
   .bigCard::before{content:'';position:absolute;top:0;right:0;width:130px;height:130px;background:radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);pointer-events:none;transition:background .4s ease;}
@@ -297,7 +297,22 @@
   .yzPhoto,.yzInitials{width:64px;height:64px;border-radius:50%;flex:none;border:2px solid var(--gold);box-shadow:0 0 14px rgba(240,184,77,.25);}
   .yzPhoto{object-fit:cover;object-position:center 18%;background:#0E0C1B;}
   .yzInitials{display:flex;align-items:center;justify-content:center;font-family:'Poppins',sans-serif;font-weight:800;font-size:30px;letter-spacing:1px;color:var(--gold);background:radial-gradient(circle at 30% 25%, #4a3f8a, #1c1840);box-shadow:0 0 0 4px rgba(240,184,77,.12), 0 0 22px rgba(240,184,77,.3), inset 0 0 18px rgba(0,0,0,.35);}
-  .yzHead .widgetTitle{font-size:15px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .yzHead .widgetTitle{font-size:15px;line-height:1.2;overflow-wrap:anywhere;}
+  #spotlightCard1 .yzHead .widgetTitle{font-size:19px;}
+  .bdOuter{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;}
+  .bdWrap{flex:1;min-height:0;-webkit-mask-image:none !important;mask-image:none !important;}
+  .bdBox{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;position:relative;z-index:2;}
+  .bdConfetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;}
+  .bdConfetti i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;opacity:.9;animation:bdFall linear infinite;}
+  @keyframes bdFall{0%{transform:translateY(0) rotate(0);}100%{transform:translateY(420px) rotate(540deg);}}
+  .bdMazel{font-family:'Poppins',sans-serif;font-weight:800;color:var(--gold);}
+  .bdName{font-family:'Poppins',sans-serif;font-weight:800;color:var(--ink);line-height:1.15;overflow-wrap:anywhere;}
+  .bdSub,.bdWish{color:var(--muted);}
+  .bdBig .bdCake{font-size:64px;line-height:1;} .bdBig .bdMazel{font-size:30px;} .bdBig .bdSub{font-size:15px;} .bdBig .bdName{font-size:34px;} .bdBig .bdWish{font-size:15px;margin-top:6px;}
+  .bdMed .bdCake{font-size:42px;} .bdMed .bdMazel{font-size:24px;} .bdMed .bdSub{font-size:13px;} .bdMed .bdName{font-size:24px;} .bdMed .bdWish{font-size:13px;}
+  .bdSmall .bdCake{font-size:28px;} .bdSmall .bdMazel{font-size:18px;} .bdSmall .bdSub{font-size:11px;} .bdSmall .bdName{font-size:16px;} .bdSmall .bdWish{font-size:11px;}
+  .pplRow{display:flex;gap:6px;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;}
+  .pplRow input,.pplRow select,.pplRow textarea{flex:1;min-width:90px;}
   .yzScroll .qText{font-size:12px !important;line-height:1.35;}
   .yzScroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;position:relative;z-index:1;
     -webkit-mask-image:linear-gradient(#000 calc(100% - 18px), transparent);mask-image:linear-gradient(#000 calc(100% - 18px), transparent);}
@@ -591,6 +606,7 @@
       <div class="tab" data-tab="backups">Backups</div>
       <div class="tab" data-tab="countdown">Countdown</div>
       <div class="tab" data-tab="shoutouts">Shoutouts</div>
+      <div class="tab" data-tab="people">Birthdays &amp; Yahrzeits</div>
       <div class="tab" data-tab="photos">Photos</div>
       <div class="tab" data-tab="ticker">Ticker</div>
       <div class="tab" data-tab="banks">Content Banks</div>
@@ -667,31 +683,22 @@
       </div>
       <div class="toggleRow" style="margin-top:4px;"><input type="checkbox" id="flyerNTK"><label for="flyerNTK" style="margin:0;font-size:15px;font-weight:600;">⭐ Don’t Miss It <span style="font-weight:400;color:var(--muted);font-size:12px;">— stays on screen. Leave off for normal rotation.</span></label></div>
       <select id="flyerPriority" style="display:none"><option value="normal">normal</option><option value="high">high</option></select>
-      <details class="advancedSchedule">
-        <summary>More options (optional)</summary>
+<details class="advancedSchedule">
+        <summary>Advanced (optional)</summary>
         <div class="advancedScheduleBody">
-      <div class="toggleRow"><input type="checkbox" id="flyerShowOnBoard" checked><label for="flyerShowOnBoard" style="margin:0;font-size:14px;">Show this flyer on the board</label></div>
-      <div class="hint" style="margin-top:-6px;">Uncheck this to save the flyer without posting it \u2014 handy for prepping something ahead of time.</div>
-      <div class="toggleRow" style="margin-top:14px;"><input type="checkbox" id="flyerShowCountdown"><label for="flyerShowCountdown" style="margin:0;font-size:14px;">Also show a countdown chip for this on the sidebar</label></div>
-          <div class="field"><label>Stop showing after (optional date — it hides itself, never deleted)</label><input id="flyerExpires" type="date"></div>
-          <div class="hint" style="margin-top:-6px;">Flyers with a date above come down on their own once that date is over. Use this only for flyers with no date. Expired flyers stay in the list so you can bring them back by changing the date.</div>
-          <div class="toggleRow" style="margin:10px 0;"><input type="checkbox" id="flyerTakeover"><label for="flyerTakeover" style="margin:0;font-size:15px;font-weight:600;">📺 Screen Takeover <span style="font-weight:400;color:var(--muted);font-size:12px;">— this flyer is the most prominent and stays still; other flyers step aside (up to 2). The rest of the screen stays as usual.</span></label></div>
-      <div class="toggleRow" style="margin:10px 0;"><input type="checkbox" id="flyerShabbosMode"><label for="flyerShabbosMode" style="margin:0;font-size:15px;font-weight:600;">🕯 Shabbos Mode <span style="font-weight:400;color:var(--muted);font-size:12px;">— from candle lighting until Havdalah this flyer takes over the WHOLE screen. After Shabbos, the regular screens return.</span></label></div>
-          <div class="field"><label>How long to stay on screen (seconds)</label><input id="flyerDuration" type="number" min="3" max="120" placeholder="Default — 14s (22s for Don’t Miss It)"></div>
-          <div class="field">
-            <label>Only show on certain days?</label>
-            <div class="dayPicker" id="flyerDayPicker"></div>
-          </div>
-          <div class="hint" style="margin-top:-6px;">Leave every day on to show it all the time. Turn off days to repeat weekly on just the ones you pick — e.g. only Fridays, or once a week.</div>
+          <div class="toggleRow" style="margin:10px 0;"><input type="checkbox" id="flyerShabbosMode"><label for="flyerShabbosMode" style="margin:0;font-size:15px;font-weight:600;">🕯 Shabbos Schedule <span style="font-weight:400;color:var(--muted);font-size:12px;">— from candle lighting until Havdalah this flyer takes over the whole screen.</span></label></div>
           <div class="row">
-            <div class="field"><label>Start showing ON this day (optional)</label><input id="flyerStartsOn" type="date"></div>
+            <div class="field"><label>Start showing on this day (optional)</label><input id="flyerStartsOn" type="date"></div>
             <div class="field"><label>At this time (optional)</label><input id="flyerStartTime" type="time"></div>
           </div>
-          <div class="hint" style="margin-top:-6px;">Upload it now, and it stays hidden until that day (and time, if you set one) arrives \u2014 then it starts showing on its own. With no date, the time works as a daily "only after" time.</div>
           <div class="row">
-            <div class="field"><label>Only show before (optional, daily)</label><input id="flyerEndTime" type="time"></div>
+            <div class="field"><label>Take it off the screen at this time each day (optional)</label><input id="flyerEndTime" type="time"></div>
+          </div>
+          <div style="display:none">
+            <input type="checkbox" id="flyerShowOnBoard" checked><input type="checkbox" id="flyerShowCountdown"><input id="flyerExpires" type="date"><input type="checkbox" id="flyerTakeover"><input id="flyerDuration" type="number"><div class="dayPicker" id="flyerDayPicker"></div>
           </div>
         </div>
+      
       </details>
       <button class="addBtn" id="addFlyer">✓ Save &amp; Publish Flyer</button>
       <div style="height:8px;"></div>
@@ -717,6 +724,26 @@
       <div class="hint" style="margin-top:0;">Add one or several. Each one shows up as its own slide in the rotation, counting down to any date and time — great for a same-day activity or a three-week-out event. Time is optional; leave it blank and it'll count down to the end of that day. (Want a countdown for an Event Flyer instead? Check "Also show a countdown chip" on that flyer in the Flyers tab — no need to add it here too.)</div>
       <div id="countdownList"></div>
       <button class="addBtn" id="addCountdown">+ Add Countdown</button>
+    </div>
+
+    <div class="tabPanel" data-panel="people">
+      <label style="font-weight:700;font-size:16px;">🎂 Birthdays</label>
+      <div class="hint" style="margin-top:2px;">On the day, the board automatically wishes them a happy birthday.</div>
+      <div class="pplRow"><input id="bdName" placeholder="Name"><select id="bdMonth"></select><input id="bdDay" type="number" min="1" max="31" placeholder="Day" style="max-width:80px;"></div>
+      <button class="addBtn" id="bdAdd">+ Add Birthday</button>
+      <div class="field" style="margin-top:12px;"><label>Mass import — one per line: Name | date (e.g. Moshe Cohen | 3/14 &nbsp;or&nbsp; Dovid Levi | March 14 &nbsp;or&nbsp; 2012-03-14)</label><textarea id="bdBulk" rows="4"></textarea></div>
+      <button class="addBtn" id="bdImport">Import List</button>
+      <div class="bankCount" id="bdCount"></div>
+      <div id="bdList"></div>
+      <div style="border-top:1px solid var(--line);margin:20px 0 14px 0;padding-top:14px;">
+      <label style="font-weight:700;font-size:16px;">✡ My Yahrzeits</label>
+      <div class="pplRow"><input id="yzName" placeholder="Name"></div>
+      <div class="pplRow"><textarea id="yzBlurb" rows="2" placeholder="Short blurb"></textarea></div>
+      <div class="pplRow"><input id="yzDate" placeholder="Hebrew date, e.g. Cheshvan 15"></div>
+      <button class="addBtn" id="yzAdd">+ Add Yahrzeit</button>
+      <div id="yzList" style="margin-top:12px;"></div>
+      </div>
+      <div class="hint">Tap Save &amp; Publish at the bottom to make changes live.</div>
     </div>
 
     <div class="tabPanel" data-panel="shoutouts">
@@ -3070,6 +3097,8 @@ function mergeStoredConfig(stored){
   merged.photos = normalizeStoredList(merged.photos);
   merged.countdowns = normalizeStoredList(merged.countdowns);
   merged.shoutouts = normalizeStoredList(merged.shoutouts);
+  merged.birthdays = normalizeStoredList(merged.birthdays);
+  merged.yahrzeitBank = normalizeStoredList(merged.yahrzeitBank);
   return merged;
 }
 
@@ -3481,7 +3510,7 @@ function splitSpotlightPools(built){
   pinnedItems = built.pinned;
   const all = built.rotating.concat(built.halacha);
   yahrzeitItems = all.filter(it => String(it.key).startsWith('yahrzeit:'));
-  rotatingItems = all.filter(it => !String(it.key).startsWith('yahrzeit:'));
+  rotatingItems = all.filter(it => /^(shoutouts|birthday|halacha)/.test(String(it.key)));  // add 'trivia|word|history|standings' here to bring those back
   halachaItems = [];
 }
 function applyYahrzeitLayout(){
@@ -3534,7 +3563,7 @@ function saveSpotlightState(){
 // shuffled bag (every item shows before any repeats), and a "category deck"
 // decides what comes next: important categories get 2 tickets, filler gets
 // 1, and a category already visible in the other slot is skipped.
-const IMPORTANT_CATS = ['shoutouts','yahrzeit','history','standings'];
+const IMPORTANT_CATS = ['shoutouts','birthday','yahrzeit','history','standings'];
 let catBags = {};
 let catDecks = {};
 let slotCats = {};
@@ -3755,6 +3784,18 @@ function buildSpotlightItems(){
     rotating.push({key:'shoutouts', eyebrow:'Shoutouts', title:'Kol HaKavod', body, accent:'var(--pink)', icon:'\u2726'});
   }
 
+  {
+    const t=new Date(), tm=t.getMonth()+1, td=t.getDate();
+    const bd=normalizeStoredList(config.birthdays).filter(b=>b&&b.name&&Number(b.month)===tm&&Number(b.day)===td);
+    if(bd.length){
+      const n=bd.length, sz=n===1?'bdBig':(n<=3?'bdMed':'bdSmall');
+      const cols=['#F0B84D','#FF6FA5','#5BC8FF','#7CE08A','#B58CFF','#FF7A59'];
+      const confetti=`<div class="bdConfetti">${Array.from({length:22},(_,i)=>`<i style="left:${(i*37+11)%100}%;background:${cols[i%6]};animation-delay:${(i%7)*0.45}s;animation-duration:${3+(i%5)*0.6}s"></i>`).join('')}</div>`;
+      const body=`<div class="bdBox ${sz}"><div class="bdCake">\u{1F382}</div><div class="bdMazel">Mazel Tov!</div><div class="bdSub">${n===1?'Happy Birthday to':'Happy Birthday to our'+(n>1?' birthday stars':'')}</div><div class="bdNames">${bd.map(b=>`<div class="bdName">${escapeHtml(b.name)}</div>`).join('')}</div><div class="bdWish">Wishing you a wonderful year ahead! \u{1F389}</div></div>`;
+      rotating.push({key:'birthday', eyebrow:'Birthday', title:'Mazel Tov!', body, confetti, bday:true, accent:'var(--pink)', icon:'\u{1F382}'});
+    }
+  }
+
   // Trivia, riddles, words, quotes, and "today's trait" each used to pick
   // just ONE item from their bank per calendar day (by day-of-year), so no
   // matter how many times that category came up in the rotation, it showed
@@ -3865,8 +3906,10 @@ function paintSpotlightSlot(slotIdx, item){
   } else {
     card.style.setProperty('--accent', item.accent || 'var(--gold)');
     const eyebrowHtml = `<div class="widgetEyebrow">${item.icon ? `<span class="widgetIcon">${escapeHtml(item.icon)}</span>` : ''}${item.eyebrow}</div>`;
-    const mainHtml = item.yz ? `
-      <div class="yzHead">${yzAvatarHtml(item.yz.photo, item.title)}<h2 class="widgetTitle">${escapeHtml(item.title)}</h2></div>
+    const _tl = String(item.title||'').length;
+    const _tfs = _tl>70?'12px':_tl>50?'13.5px':_tl>36?'15.5px':_tl>24?'17.5px':'';
+    const mainHtml = item.bday ? `<div class="bdOuter">${item.confetti}<div class="yzScroll bdWrap">${item.body}</div></div>` : item.yz ? `
+      <div class="yzHead">${yzAvatarHtml(item.yz.photo, item.title)}<h2 class="widgetTitle" ${_tfs?`style="font-size:${_tfs}"`:''}>${escapeHtml(item.title)}</h2></div>
       <div class="yzScroll">${item.body}</div>` : `
       <h2 class="widgetTitle">${escapeHtml(item.title)}</h2>
       <div class="cardScroll">${item.body}</div>`;
@@ -4142,7 +4185,7 @@ function getActiveFlyers(){
   if(_sm.length) return _sm;
   // SCREEN TAKEOVER: marked flyers (max 2) are the only flyers shown - big and still, never
   // rotated out. The rest of the board (cards, photos, ticker) stays as normal.
-  const _tk = _act.filter(f => f.takeover).slice(0,2);
+  const _tk = [];
   if(document.body) document.body.classList.toggle('tkMode', _tk.length > 0);
   return _tk.length ? _tk : _act;
 }
@@ -5762,24 +5805,17 @@ function populateModal(){
           <div class="toggleRow" style="margin-top:14px;"><input type="checkbox" data-field="flyerShowCountdownEdit" data-idx="${i}" id="flyerShowCountdownEdit${i}" ${f.showCountdown ? 'checked' : ''}><label for="flyerShowCountdownEdit${i}" style="margin:0;font-size:14px;">Also show a countdown chip for this on the sidebar</label></div>
           <div class="field"><label>Countdown / Caption Name (only needed if you turned that on above)</label><input data-field="flyerName" data-idx="${i}" value="${escapeAttr(f.eventName||'')}" placeholder="e.g. Shabbaton in the Old City"></div>
           <div class="toggleRow"><input type="checkbox" id="ntk${i}" data-field="flyerPriorityEdit" data-idx="${i}" ${f.priority==='high' ? 'checked':''}><label for="ntk${i}" style="margin:0;font-size:14px;font-weight:600;">⭐ Don’t Miss It <span style="font-weight:400;color:var(--muted);font-size:12px;">(off = normal rotation)</span></label></div>
-          <div class="toggleRow"><input type="checkbox" id="tko${i}" data-field="flyerTakeoverEdit" data-idx="${i}" ${f.takeover ? 'checked':''}><label for="tko${i}" style="margin:0;font-size:14px;font-weight:600;">📺 Screen takeover (biggest, steady, no shuffle)</label></div>
-          <div class="toggleRow"><input type="checkbox" id="smo${i}" data-field="flyerShabbosModeEdit" data-idx="${i}" ${f.shabbosMode ? 'checked':''}><label for="smo${i}" style="margin:0;font-size:14px;font-weight:600;">🕯 Shabbos mode (full screen, candle lighting → Havdalah)</label></div>
-          <div class="field"><label>How long to stay on screen (seconds)</label><input type="number" min="3" max="120" data-field="flyerDurationEdit" data-idx="${i}" value="${f.durationSec ? escapeAttr(String(f.durationSec)) : ''}" placeholder="Default — 14s (22s for Don’t Miss It)"></div>
-          <details class="advancedSchedule" ${(f.days && f.days.length) || f.startTime || f.startsOn || f.endTime ? 'open' : ''}>
-            <summary>Advanced: only certain days or times (optional — this flyer shows all the time by default)</summary>
+          <details class="advancedSchedule" ${f.shabbosMode || f.startTime || f.startsOn || f.endTime ? 'open' : ''}>
+            <summary>Advanced (optional)</summary>
             <div class="advancedScheduleBody">
-              <div class="field">
-                <label>Only show on certain days?</label>
-                <div class="dayPicker">${dayPickerMarkup(i, f.days)}</div>
-              </div>
-              <div class="hint" style="margin-top:-6px;">All days on = shows every day. Turn off days to repeat weekly on just the ones you pick.</div>
+          <div class="toggleRow"><input type="checkbox" id="smo${i}" data-field="flyerShabbosModeEdit" data-idx="${i}" ${f.shabbosMode ? 'checked':''}><label for="smo${i}" style="margin:0;font-size:14px;font-weight:600;">🕯 Shabbos Schedule (full screen, candle lighting → Havdalah)</label></div>
               <div class="row">
-                <div class="field"><label>Start showing ON this day</label><input type="date" data-field="flyerStartsOnEdit" data-idx="${i}" value="${escapeAttr(f.startsOn||'')}"></div>
+                <div class="field"><label>Start showing on this day</label><input type="date" data-field="flyerStartsOnEdit" data-idx="${i}" value="${escapeAttr(f.startsOn||'')}"></div>
                 <div class="field"><label>At this time (optional)</label><input type="time" data-field="flyerStartTimeEdit" data-idx="${i}" value="${escapeAttr(f.startTime||'')}"></div>
-                <div class="field"><label>Only show before (optional)</label><input type="time" data-field="flyerEndTimeEdit" data-idx="${i}" value="${escapeAttr(f.endTime||'')}"></div>
               </div>
-              <div class="hint" style="margin-top:-6px;">Leave both blank to show it all day.</div>
+              <div class="field"><label>Take it off the screen at this time each day (optional)</label><input type="time" data-field="flyerEndTimeEdit" data-idx="${i}" value="${escapeAttr(f.endTime||'')}"></div>
             </div>
+          
           </details>
         </div>` : ''}`;
       flyersList.appendChild(div);
@@ -5919,6 +5955,7 @@ function populateModal(){
   { const raw = config.yahrzeitPhotoList, l = Array.isArray(raw) ? raw : (raw ? Object.values(raw) : []);
     document.getElementById('yahrzeitPhotoDb').value = l.filter(x=>x&&x.name).map(x=>x.name+' | '+(x.url||'')).join('\n'); }
   document.getElementById('yahrzeitCount').textContent = `${YAHRZEIT_DB.length} built-in yahrzeits + ${(config.yahrzeitBank||[]).length} added by you`;
+  renderPeople();
   document.getElementById('halachaCount').textContent = `${config.halachaBank.length} halachos in the year-round pool`;
   const seasonalCount = (config.halachaSeasonal && config.halachaSeasonal.items) ? config.halachaSeasonal.items.length : 0;
   const seasonalHasRange = config.halachaSeasonal && config.halachaSeasonal.startDate && config.halachaSeasonal.endDate;
@@ -6012,6 +6049,67 @@ document.getElementById('addTeam').onclick = ()=>{
   syncFormToConfig();
   config.teams.push({name:'New Team', color: TEAM_COLORS[config.teams.length % TEAM_COLORS.length], points:0});
   populateModal();
+};
+
+// ---- Birthdays & my Yahrzeits editor ----
+const G_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const H_MONTHS=['','Nissan','Iyar','Sivan','Tammuz','Av','Elul','Tishrei','Cheshvan','Kislev','Teves','Shevat','Adar'];
+function bdParseDate(str){
+  str=String(str||'').trim(); let m;
+  if((m=str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return ok(+m[2],+m[3]);
+  if((m=str.match(/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-]\d{2,4})?$/))) return ok(+m[1],+m[2]);
+  if((m=str.match(/^([A-Za-z]{3,})\.?\s+(\d{1,2})/))){ const k=G_MONTHS.findIndex(x=>x.toLowerCase().startsWith(m[1].toLowerCase().slice(0,3))); if(k>=0) return ok(k+1,+m[2]); }
+  if((m=str.match(/^(\d{1,2})\s+([A-Za-z]{3,})/))){ const k=G_MONTHS.findIndex(x=>x.toLowerCase().startsWith(m[2].toLowerCase().slice(0,3))); if(k>=0) return ok(k+1,+m[1]); }
+  return null;
+  function ok(mo,d){ return (mo>=1&&mo<=12&&d>=1&&d<=31) ? {month:mo,day:d} : null; }
+}
+function yzParseDate(str){
+  const mm=String(str||'').trim().match(/^(.+?)\s+(\d{1,2})$/);
+  const month=mm && YAHRZEIT_MONTHS[mm[1].toLowerCase().replace(/[^a-z0-9]/g,'')];
+  return month ? {month, day:+mm[2]} : null;
+}
+function renderPeople(){
+  if(!config) return;
+  const mo=document.getElementById('bdMonth');
+  if(mo && !mo.options.length) mo.innerHTML=G_MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+  config.birthdays=normalizeStoredList(config.birthdays);
+  config.yahrzeitBank=normalizeStoredList(config.yahrzeitBank);
+  const bl=document.getElementById('bdList');
+  const order=config.birthdays.map((b,i)=>i).sort((a,b)=>(config.birthdays[a].month-config.birthdays[b].month)||(config.birthdays[a].day-config.birthdays[b].day));
+  document.getElementById('bdCount').textContent=config.birthdays.length+' birthday(s) saved';
+  bl.innerHTML=order.map(i=>{const b=config.birthdays[i];return `<div class="pplRow"><input data-bd="name" data-i="${i}" value="${escapeAttr(b.name||'')}"><select data-bd="month" data-i="${i}">${G_MONTHS.map((n,k)=>`<option value="${k+1}" ${k+1==b.month?'selected':''}>${n}</option>`).join('')}</select><input type="number" min="1" max="31" data-bd="day" data-i="${i}" value="${b.day}" style="max-width:70px;flex:none;"><button class="rmBtn" data-bd-del="${i}" style="position:static;">✕</button></div>`;}).join('');
+  bl.querySelectorAll('[data-bd]').forEach(el=>el.onchange=()=>{const b=config.birthdays[+el.dataset.i];const f=el.dataset.bd;b[f]=f==='name'?el.value.trim():+el.value;});
+  bl.querySelectorAll('[data-bd-del]').forEach(el=>el.onclick=()=>{config.birthdays.splice(+el.dataset.bdDel,1);renderPeople();});
+  const yl=document.getElementById('yzList');
+  yl.innerHTML=config.yahrzeitBank.map((y,i)=>`<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;"><div class="pplRow"><input data-yz="name" data-i="${i}" value="${escapeAttr(y.name||'')}" placeholder="Name"><input data-yz="date" data-i="${i}" value="${escapeAttr((H_MONTHS[y.month]||'')+' '+y.day)}" placeholder="Cheshvan 15" style="max-width:150px;flex:none;"><button class="rmBtn" data-yz-del="${i}" style="position:static;">✕</button></div><div class="pplRow" style="margin-bottom:0;"><textarea data-yz="blurb" data-i="${i}" rows="2" placeholder="Blurb">${escapeHtml(y.blurb||'')}</textarea></div></div>`).join('')||'<div class="hint">None added yet.</div>';
+  yl.querySelectorAll('[data-yz]').forEach(el=>el.onchange=()=>{const y=config.yahrzeitBank[+el.dataset.i];const f=el.dataset.yz;
+    if(f==='date'){const p=yzParseDate(el.value); if(p){y.month=p.month;y.day=p.day;el.style.borderColor='';}else el.style.borderColor='var(--red)';}
+    else y[f]=el.value.trim();});
+  yl.querySelectorAll('[data-yz-del]').forEach(el=>el.onclick=()=>{config.yahrzeitBank.splice(+el.dataset.yzDel,1);renderPeople();});
+}
+document.getElementById('bdAdd').onclick=()=>{
+  const name=document.getElementById('bdName').value.trim(), month=+document.getElementById('bdMonth').value, day=+document.getElementById('bdDay').value;
+  if(!name||!(day>=1&&day<=31)) return;
+  config.birthdays=normalizeStoredList(config.birthdays); config.birthdays.push({name,month,day});
+  document.getElementById('bdName').value=''; document.getElementById('bdDay').value=''; renderPeople();
+};
+document.getElementById('bdImport').onclick=()=>{
+  config.birthdays=normalizeStoredList(config.birthdays);
+  const ta=document.getElementById('bdBulk'); let bad=[];
+  ta.value.split('\n').forEach(line=>{
+    line=line.trim(); if(!line) return;
+    let parts=line.split(/\||\t/); if(parts.length<2){ const k=line.lastIndexOf(','); parts=k>0?[line.slice(0,k),line.slice(k+1)]:[line,'']; }
+    const d=bdParseDate(parts.slice(1).join(' ')); const name=parts[0].trim();
+    if(name&&d) config.birthdays.push({name,month:d.month,day:d.day}); else bad.push(line);
+  });
+  ta.value=bad.join('\n'); if(bad.length) ta.placeholder=''; renderPeople();
+};
+document.getElementById('yzAdd').onclick=()=>{
+  const name=document.getElementById('yzName').value.trim(), p=yzParseDate(document.getElementById('yzDate').value), blurb=document.getElementById('yzBlurb').value.trim();
+  if(!name||!p){ document.getElementById('yzDate').style.borderColor=p?'':'var(--red)'; return; }
+  document.getElementById('yzDate').style.borderColor='';
+  config.yahrzeitBank=normalizeStoredList(config.yahrzeitBank); config.yahrzeitBank.push({month:p.month,day:p.day,name,blurb,photo:'',star:false});
+  ['yzName','yzBlurb','yzDate'].forEach(id=>document.getElementById(id).value=''); renderPeople();
 };
 document.getElementById('addShoutout').onclick = ()=>{ syncFormToConfig(); config.shoutouts.push(''); populateModal(); };
 document.getElementById('addPhoto').onclick = ()=>{
