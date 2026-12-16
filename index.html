@@ -123,6 +123,12 @@
      image, just flipping between pages on its own timer (see
      initFlyerPdfCell). */
   .flyerCell iframe.flyerHtmlFrame{width:100%;height:100%;border:0;background:#fff;display:block;pointer-events:none;}
+  /* Website flyers: the cell outlives rotations (parked = kept loaded but out
+     of sight), and a refreshed copy fades in on top of the old one. */
+  .flyerCell.siteParked{visibility:hidden;animation:none;}
+  .flyerCell .siteFrames{position:absolute;inset:0;z-index:0;background:#fff;}
+  .flyerCell .siteFrames iframe.flyerHtmlFrame{position:absolute;inset:0;transition:opacity .4s ease;}
+  .flyerCell .siteFrames iframe.flyerHtmlFrame.siteFrameLoading{opacity:0;}
   .flyerCell canvas.flyerPdfCanvas{width:100%;height:100%;object-fit:contain;background:#0E0C1B;display:block;}
   .flyerPdfPageIndicator{position:absolute;bottom:10px;right:10px;z-index:2;
     font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.5px;
@@ -670,6 +676,14 @@
         </select>
       </div>
       <div class="field"><input id="flyerUrl" placeholder="Image, PDF, or website link (e.g. a Derech HQ screen)"></div>
+      <div id="flyerCacheWrap" style="display:none;">
+        <div class="row">
+          <div class="field"><label>Keep this website saved for (0 = reload every time it's shown)</label><input id="flyerCache" type="number" min="0" max="900" step="1" placeholder="0"></div>
+          <div class="field"><label>Seconds or minutes</label><select id="flyerCacheUnit"><option value="60">Minutes</option><option value="1">Seconds</option></select></div>
+        </div>
+        <div class="toggleRow"><input type="checkbox" id="flyerPrefetch"><label for="flyerPrefetch" style="margin:0;font-size:14px;">Load it 2 seconds early <span style="font-weight:400;color:var(--muted);font-size:12px;">— so it's ready when its turn in the rotation comes.</span></label></div>
+        <div class="hint" style="margin-top:-6px;">Saved copies last up to 15 minutes. When it's time for a new copy, the old one stays up until the new one has loaded.</div>
+      </div>
       <div id="flyerPdfHint" class="hint" style="display:none;margin-top:-6px;">Big PDF (lots of high-res pages)? Pasting a link instead keeps it off the shared board's data — a direct upload embeds the whole file, which is fine for a typical flyer but adds to what every screen has to sync.</div>
       <div id="flyerUrlPreviewWrap" style="display:none;margin:-4px 0 14px 0;">
         <img id="flyerUrlPreviewImg" style="max-width:100%;max-height:160px;border-radius:8px;border:1px solid var(--line);display:block;">
@@ -4321,17 +4335,205 @@ function flyerKindOfFile(file){
   if(file.type === 'text/html' || /\.html?$/i.test(file.name)) return 'html';
   return 'image';
 }
+// ================= WEBSITE FLYERS (kept loaded between showings) =================
+// A website on another domain can't be read or stored by this page, only
+// shown in an iframe — so "caching" it means keeping that iframe alive. An
+// iframe reloads if it is removed from the page or moved within it, so each
+// website flyer gets its own cell that stays put in the panel and is merely
+// hidden ("parked") while other flyers have their turn.
+// A refresh loads a second, invisible iframe in the same cell and only drops
+// the old one once the new one is ready, so the screen never goes blank.
+const SITE_CACHE_MAX_SEC = 15 * 60;  // the whole board reloads every 15 minutes, which starts every website over
+const SITE_LOAD_TIMEOUT_MS = 30000;  // give up on a refresh that never finishes
+const SITE_SETTLE_MS = 1000;         // let the new page's own scripts draw before showing it
+const SITE_SWAP_MS = 400;            // matches the iframe opacity transition in the stylesheet
+const SITE_RETRY_MS = 30000;         // wait this long after a failed load
+const SITE_MAX_KEPT = 6;             // each kept website uses memory
+const SITE_PREFETCH_MS = 2000;       // how early a "load ahead" website starts loading
+const siteCells = new Map();         // key -> {key, url, el, frames, overlay, frame, loadedAt, loading, retryAt, shownAt, prefetched}
+
+function isSiteFlyer(f){ return !!f && f.type === 'html' && !!f.url && !/^data:/i.test(f.url); }
+function clampSiteCacheSec(v){
+  const n = Math.round(Number(v));
+  return n > 0 ? Math.min(n, SITE_CACHE_MAX_SEC) : 0;
+}
+// Read from config, not from the render-time copy: a board with few flyers
+// never re-renders, and must still pick up a change made on another device.
+function siteCacheMs(url){
+  const f = normalizeStoredList(config && config.flyers).find(x => isSiteFlyer(x) && x.url === url);
+  return f ? clampSiteCacheSec(f.cacheSec) * 1000 : 0;
+}
+
+function createSiteFrame(url){
+  const fr = document.createElement('iframe');
+  fr.className = 'flyerHtmlFrame';
+  fr.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+  fr.setAttribute('scrolling', 'no');
+  fr.referrerPolicy = 'no-referrer';
+  fr.src = url;
+  return fr;
+}
+
+// Is the internet reachable? Resolves to the response for this page's own
+// address, or null. A dead connection still fires an iframe's "load" event
+// (for the browser's error page), so this is how we tell the two apart.
+async function pingBoard(){
+  if(navigator.onLine === false) return null;
+  const ctrl = new AbortController();
+  const t = setTimeout(()=> ctrl.abort(), 8000);
+  try{
+    const r = await fetch(location.pathname + '?v=' + Date.now(), {method:'HEAD', cache:'no-store', signal: ctrl.signal});
+    return r && r.ok ? r : null;
+  }catch(e){ return null; }
+  finally{ clearTimeout(t); }
+}
+async function siteNetworkUp(){
+  if(!/^https?:/.test(location.protocol)) return navigator.onLine !== false;
+  return !!(await pingBoard());
+}
+
+async function loadSiteCell(rec){
+  if(rec.loading) return;
+  rec.loading = true;
+  const gone = ()=> siteCells.get(rec.key) !== rec;
+  const old = rec.frame;
+  let next = null;
+  try{
+    // Offline: don't trade a good copy for an error page.
+    if(old && !(await siteNetworkUp())) throw new Error('offline');
+    if(gone()) return;
+    next = createSiteFrame(rec.url);
+    if(old) next.classList.add('siteFrameLoading');
+    else rec.frame = next;
+    const loaded = new Promise((res, rej)=>{
+      next.addEventListener('load', res, {once:true});
+      setTimeout(()=> rej(new Error('timed out')), SITE_LOAD_TIMEOUT_MS);
+    });
+    rec.frames.appendChild(next);
+    await loaded;
+    if(!(await siteNetworkUp())) throw new Error('offline');
+    if(old){
+      // Nobody sees a parked cell, so there's no need to hold the swap back.
+      if(!rec.el.classList.contains('siteParked')) await new Promise(r => setTimeout(r, SITE_SETTLE_MS));
+      next.classList.remove('siteFrameLoading');
+      rec.frame = next;
+      await new Promise(r => setTimeout(r, SITE_SWAP_MS));
+      old.remove();
+    }
+    rec.loadedAt = Date.now();
+    rec.retryAt = 0;
+  }catch(e){
+    console.warn('Website flyer did not load; will try again', rec.url, e);
+    if(old && next) next.remove();
+    rec.retryAt = Date.now() + SITE_RETRY_MS;
+  }finally{
+    rec.loading = false;
+  }
+}
+
+// `shown` = the flyer is just coming on screen. That is the only moment a
+// website with no saved time reloads; one with a saved time also refreshes
+// while it sits on screen.
+function refreshSiteCellIfDue(rec, shown){
+  if(rec.loading || Date.now() < rec.retryAt) return;
+  const ms = siteCacheMs(rec.url);
+  if(!rec.loadedAt || (ms ? Date.now() - rec.loadedAt >= ms : shown)) loadSiteCell(rec);
+}
+setInterval(()=>{
+  siteCells.forEach(rec => { if(!rec.el.classList.contains('siteParked')) refreshSiteCellIfDue(rec, false); });
+}, 5000);
+
+// Two flyers can share one link, so a repeat gets its own cell.
+function siteKeysFor(picks){
+  const seen = {};
+  return picks.map(p=>{
+    if(!isSiteFlyer(p)) return null;
+    seen[p.url] = (seen[p.url] || 0) + 1;
+    return seen[p.url] + '|' + p.url;
+  });
+}
+
+// Finds the cell for a website flyer, or makes a new, still-hidden one.
+function ensureSiteCell(panel, item, key){
+  let rec = siteCells.get(key);
+  if(!rec){
+    const el = document.createElement('div');
+    el.className = 'flyerCell siteParked';
+    el.innerHTML = '<div class="siteFrames"></div><div class="siteOverlay"></div>';
+    rec = {key, url: item.url, el, frames: el.firstChild, overlay: el.lastChild, frame: null, loadedAt: 0, loading: false, retryAt: 0, shownAt: Date.now(), prefetched: false};
+    siteCells.set(key, rec);
+    panel.appendChild(el);
+  }
+  return rec;
+}
+
+// Loads the websites marked "load ahead" that the next rotation will show.
+function prefetchNextSites(){
+  const panel = document.getElementById('flyerPanel');
+  if(!panel) return;
+  // Planning a rotation uses up everyone's turn, so put the turn back after peeking.
+  const turn = flyerTurnOffset;
+  let picks = [];
+  try{ picks = planFlyerCells(getActiveFlyers(), lastFlyerUrls).picks; }
+  catch(e){ return; }
+  finally{ flyerTurnOffset = turn; }
+  const keys = siteKeysFor(picks);
+  picks.forEach((item, i)=>{
+    if(!keys[i] || !item.prefetch) return;
+    const rec = ensureSiteCell(panel, item, keys[i]);
+    const ms = siteCacheMs(rec.url);
+    if(rec.loading || Date.now() < rec.retryAt) return;
+    if(rec.loadedAt && ms && Date.now() + SITE_PREFETCH_MS - rec.loadedAt < ms) return; // saved copy will still be good
+    rec.prefetched = true; // so coming on screen doesn't load it a second time
+    loadSiteCell(rec);
+  });
+}
+
+// Puts a website flyer's (possibly already loaded) cell on screen.
+function showSiteCell(panel, item, key){
+  const rec = ensureSiteCell(panel, item, key);
+  rec.shownAt = Date.now();
+  rec.overlay.innerHTML = flyerOverlayMarkup(item);
+  rec.el.style.transition = 'none'; // jump to the entrance position; cleared once it's there
+  rec.el.classList.remove('siteParked', 'fadeOut');
+  refreshSiteCellIfDue(rec, !rec.prefetched);
+  rec.prefetched = false;
+  return rec.el;
+}
+
+// Clears the panel for a new set of flyers without touching website cells
+// that are still wanted.
+function clearFlyerPanel(panel, shownKeys){
+  const live = new Set(getActiveFlyers().filter(isSiteFlyer).map(f => f.url));
+  const kept = [...siteCells.values()].sort((a, b)=> b.shownAt - a.shownAt);
+  let room = SITE_MAX_KEPT;
+  kept.forEach(rec=>{
+    if(shownKeys.has(rec.key)){ room--; return; }
+    if(live.has(rec.url) && room > 0){ room--; return; }
+    siteCells.delete(rec.key);
+  });
+  const keepEls = new Set([...siteCells.values()].map(rec => rec.el));
+  [...panel.childNodes].forEach(n=>{
+    if(!keepEls.has(n)){ n.remove(); return; }
+    n.removeAttribute('id');
+    n.classList.add('siteParked');
+  });
+}
+
+function flyerOverlayMarkup(item){
+  const badge = (item.priority === 'high' || item.takeover) ? `<div class="flyerNeedToKnowBadge"><span class="flyerNeedToKnowBadgeText">Don’t Miss It</span></div>` : '';
+  return `${badge}
+    <div class="photoCaptionBar flyerCaptionBar">
+      <div class="flyerEventName">${escapeHtml(item.eventName || 'Upcoming Event')}</div>
+      ${item.target ? `<div class="flyerWhen urgency-${item.urgency}">${escapeHtml(formatRelativeTime(item.target))}</div>` : ''}
+    </div>`;
+}
 function renderFlyerMarkup(item){
   // An individual cell coming up empty is a glitch in the plan, not a
   // statement about the board — leave the cell blank rather than telling
   // the room to go add a flyer while other flyers are on screen next to it.
   if(!item) return '';
-  const badge = (item.priority === 'high' || item.takeover) ? `<div class="flyerNeedToKnowBadge"><span class="flyerNeedToKnowBadgeText">Don’t Miss It</span></div>` : '';
-  const caption = `
-    <div class="photoCaptionBar flyerCaptionBar">
-      <div class="flyerEventName">${escapeHtml(item.eventName || 'Upcoming Event')}</div>
-      ${item.target ? `<div class="flyerWhen urgency-${item.urgency}">${escapeHtml(formatRelativeTime(item.target))}</div>` : ''}
-    </div>`;
+  const overlay = flyerOverlayMarkup(item);
   if(item.type === 'pdf'){
     // The canvas starts empty — initFlyerPdfCell (called right after this
     // markup is inserted into the DOM) does the actual PDF.js load and
@@ -4340,18 +4542,19 @@ function renderFlyerMarkup(item){
     return `
       <canvas class="flyerPdfCanvas"></canvas>
       <div class="flyerPdfPageIndicator" style="display:none;"></div>
-      ${badge}${caption}`;
+      ${overlay}`;
   }
   if(item.type === 'html'){
+    // An uploaded page: it lives in the board's own data, so there is nothing
+    // to fetch or cache. Website links go through showSiteCell instead.
     const u = String(item.url||'');
-    const attr = /^data:text\/html/i.test(u) ? `srcdoc="${escapeAttr(htmlFromDataUrl(u))}"` : `src="${escapeAttr(u)}"`;
     return `
-      <iframe class="flyerHtmlFrame" sandbox="${/^data:text\/html/i.test(u) ? 'allow-scripts' : 'allow-scripts allow-same-origin'}" scrolling="no" referrerpolicy="no-referrer" ${attr}></iframe>
-      ${badge}${caption}`;
+      <iframe class="flyerHtmlFrame" sandbox="allow-scripts" scrolling="no" referrerpolicy="no-referrer" srcdoc="${escapeAttr(htmlFromDataUrl(u))}"></iframe>
+      ${overlay}`;
   }
   return `
     <img src="${escapeAttr(item.url)}" alt="event flyer" onload="cacheFlyerImgOrientation(this); updateFlyerPanelLayout();" onerror="this.style.display='none'; updateFlyerPanelLayout();">
-    ${badge}${caption}`;
+    ${overlay}`;
 }
 
 // Time each page of a multi-page PDF flyer stays up before flipping to the
@@ -4625,12 +4828,8 @@ function planFlyerCells(activeFlyers, avoidUrls){
   return {mode:'grid', picks, rotates:true};
 }
 
-function flyerCellsMarkup(plan){
-  if(plan.mode === 'empty') return `<div class="photoEmptyState">Add an event flyer from the gear icon</div>`;
-  return plan.picks.map((_, i) => `<div class="flyerCell" id="flyerCell${i}"></div>`).join('');
-}
-
 let flyerRotationTimer = null;
+let flyerPrefetchTimer = null;
 let lastFlyerUrls = [];
 // Bumped on every renderFlyerPanel call. The animate path below fades out
 // the current cells, then waits 380ms before actually swapping in the new
@@ -4707,7 +4906,24 @@ function renderFlyerPanel(animate){
     flyerPdfGeneration++; // invalidate any still-looping PDF page flip from the previous render
     panel.classList.remove('stacked');
     flyerCurrentPicks = plan.picks;
-    panel.innerHTML = flyerCellsMarkup(plan);
+    const siteKeys = siteKeysFor(plan.picks);
+    clearFlyerPanel(panel, new Set(siteKeys.filter(Boolean)));
+    if(plan.mode === 'empty') panel.innerHTML = `<div class="photoEmptyState">Add an event flyer from the gear icon</div>`;
+    const newCells = plan.picks.map((item, i)=>{
+      let cell;
+      if(siteKeys[i]){
+        cell = showSiteCell(panel, item, siteKeys[i]);
+      } else {
+        cell = document.createElement('div');
+        cell.className = 'flyerCell';
+        cell.innerHTML = renderFlyerMarkup(item);
+        panel.appendChild(cell);
+      }
+      cell.id = 'flyerCell' + i;
+      cell.classList.toggle('flyerCellNeedToKnow', item.priority === 'high' || !!item.takeover);
+      if(item.type === 'pdf') initFlyerPdfCell(cell, item, flyerPdfGeneration);
+      return cell;
+    });
     // Brand-new elements, so there's no prior "faded out" state for the CSS
     // transition to ease away from — without this they'd just pop straight
     // in at full opacity. Marking them .flyerEnter the instant they're
@@ -4715,20 +4931,12 @@ function renderFlyerPanel(animate){
     // state their real starting point, so removing the class a couple of
     // frames later is what the browser actually transitions from — a
     // slide+fade in rather than a flash.
-    const newCells = panel.querySelectorAll('.flyerCell');
     newCells.forEach(c=> c.classList.add('flyerEnter'));
-    plan.picks.forEach((item, i)=>{
-      const cell = document.getElementById('flyerCell'+i);
-      if(cell){
-        cell.innerHTML = renderFlyerMarkup(item);
-        cell.classList.toggle('flyerCellNeedToKnow', !!(item && (item.priority === 'high' || item.takeover)));
-        if(item && item.type === 'pdf') initFlyerPdfCell(cell, item, flyerPdfGeneration);
-      }
-    });
     lastFlyerUrls = plan.picks.map(p=>p.url);
     flyerPanelHasContent = plan.picks.length > 0;
     updateFlyerPanelLayout();
     void panel.offsetWidth; // flush the .flyerEnter starting state before transitioning away from it
+    newCells.forEach(c=> { c.style.transition = ''; });
     requestAnimationFrame(()=>{
       requestAnimationFrame(()=>{
         newCells.forEach(c=> c.classList.remove('flyerEnter'));
@@ -4737,6 +4945,7 @@ function renderFlyerPanel(animate){
   };
 
   clearTimeout(flyerRotationTimer);
+  clearTimeout(flyerPrefetchTimer);
   const aspectsReady = preloadFlyerAspects(plan.picks);
   if(animate){
     panel.querySelectorAll('.flyerCell').forEach(c=>c.classList.add('fadeOut'));
@@ -4755,6 +4964,7 @@ function renderFlyerPanel(animate){
       ? Math.max(...plan.picks.map(flyerCellDuration))
       : FLYER_DURATION;
     flyerRotationTimer = setTimeout(()=>renderFlyerPanel(true), duration);
+    flyerPrefetchTimer = setTimeout(prefetchNextSites, Math.max(0, duration - SITE_PREFETCH_MS));
   } else if(plan.mode === 'empty'){
     // An empty panel used to be a dead end: no timer scheduled, so nothing
     // ever looked again. If the board's data showed up late (slow wifi
@@ -5713,6 +5923,12 @@ function syncFormToConfig(){
     const v = Number(el.value);
     config.flyers[Number(el.dataset.idx)].durationSec = (v && v > 0) ? v : null;
   });
+  document.querySelectorAll('[data-field="flyerPrefetchEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].prefetch = el.checked);
+  document.querySelectorAll('[data-field="flyerCacheEdit"]').forEach(el=>{
+    const idx = Number(el.dataset.idx);
+    const unit = document.querySelector(`[data-field="flyerCacheUnitEdit"][data-idx="${idx}"]`);
+    config.flyers[idx].cacheSec = clampSiteCacheSec(Number(el.value) * Number(unit.value)) || null;
+  });
   document.querySelectorAll('[data-field="flyerStartsOnEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].startsOn = el.value || null);
   document.querySelectorAll('[data-field="flyerStartTimeEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].startTime = el.value || null);
   document.querySelectorAll('[data-field="flyerEndTimeEdit"]').forEach(el=> config.flyers[Number(el.dataset.idx)].endTime = el.value || null);
@@ -5730,6 +5946,13 @@ function syncFormToConfig(){
   flyerDaysSeen.forEach(idx=>{
     if(config.flyers[idx].days.length === 7) config.flyers[idx].days = [];
   });
+}
+
+// Splits a saved cacheSec into the number + unit the form shows.
+function siteCacheParts(sec){
+  const s = clampSiteCacheSec(sec);
+  if(!s) return {value: '', unit: 60};
+  return s % 60 === 0 ? {value: s / 60, unit: 60} : {value: s, unit: 1};
 }
 
 // Loads a photo-library thumbnail into a .photoThumbWrap element, showing a
@@ -5890,6 +6113,17 @@ function populateModal(){
           </div>
           <div class="uploadDivider">or edit the link</div>
           <div class="field"><label>${f.type==='pdf' ? 'Flyer PDF URL' : 'Flyer Image URL'}</label><input data-field="flyerUrlEdit" data-idx="${i}" value="${escapeAttr(f.url||'')}"></div>
+          <div data-site-cache="${i}" style="${isSiteFlyer(f) ? '' : 'display:none;'}">
+            <div class="row">
+              <div class="field"><label>Keep this website saved for (0 = reload every time it's shown)</label><input type="number" min="0" max="900" step="1" placeholder="0" data-field="flyerCacheEdit" data-idx="${i}" value="${siteCacheParts(f.cacheSec).value}"></div>
+              <div class="field"><label>Seconds or minutes</label><select data-field="flyerCacheUnitEdit" data-idx="${i}">
+                <option value="60" ${siteCacheParts(f.cacheSec).unit === 60 ? 'selected' : ''}>Minutes</option>
+                <option value="1" ${siteCacheParts(f.cacheSec).unit === 1 ? 'selected' : ''}>Seconds</option>
+              </select></div>
+            </div>
+            <div class="toggleRow"><input type="checkbox" data-field="flyerPrefetchEdit" data-idx="${i}" id="flyerPrefetchEdit${i}" ${f.prefetch ? 'checked' : ''}><label for="flyerPrefetchEdit${i}" style="margin:0;font-size:14px;">Load it 2 seconds early <span style="font-weight:400;color:var(--muted);font-size:12px;">— so it's ready when its turn in the rotation comes.</span></label></div>
+            <div class="hint" style="margin-top:-6px;margin-bottom:14px;">Saved copies last up to 15 minutes. When it's time for a new copy, the old one stays up until the new one has loaded.</div>
+          </div>
           <button class="addBtn" data-clear-flyer-image="${i}" style="margin-bottom:14px;">✕ Clear Image</button>
           <div class="row">
             <div class="field"><label>Date</label><input type="date" data-field="flyerDateEdit" data-idx="${i}" value="${escapeAttr(f.eventDate||'')}"></div>
@@ -5914,6 +6148,15 @@ function populateModal(){
           </details>
         </div>` : ''}`;
       flyersList.appendChild(div);
+      const typeEdit = div.querySelector('[data-field="flyerTypeEdit"]');
+      const urlEdit = div.querySelector('[data-field="flyerUrlEdit"]');
+      if(typeEdit && urlEdit){
+        const syncCacheField = ()=>{
+          div.querySelector(`[data-site-cache="${i}"]`).style.display = isSiteFlyer({type: typeEdit.value, url: urlEdit.value.trim()}) ? '' : 'none';
+        };
+        typeEdit.addEventListener('change', syncCacheField);
+        urlEdit.addEventListener('input', syncCacheField);
+      }
       // Direct "replace this flyer's image" upload — reuses the same imgbb
       // (or, for a PDF, straight-to-data-URL) pipeline as the "Add Flyer"
       // picker above, just scoped to this one existing flyer's URL field
@@ -6469,7 +6712,17 @@ const flyerUrlInput = document.getElementById('flyerUrl');
 const flyerUrlPreviewWrap = document.getElementById('flyerUrlPreviewWrap');
 const flyerUrlPreviewImg = document.getElementById('flyerUrlPreviewImg');
 const flyerUrlPreviewMsg = document.getElementById('flyerUrlPreviewMsg');
+// A pasted link that is clearly neither an image nor a PDF is a live website.
+function looksLikeSiteLink(url){
+  return /^https?:\/\//i.test(url)
+    && !/\.(png|jpe?g|gif|webp|avif|svg|bmp|pdf)(\?|#|$)/i.test(url)
+    && !/(imgur\.com|ibb\.co|imgbb\.com|postimg\.cc|googleusercontent\.com|drive\.google\.com|dropbox\.com|cloudinary\.com|firebasestorage|wikimedia\.org)/i.test(url);
+}
+function updateFlyerCacheField(){
+  document.getElementById('flyerCacheWrap').style.display = looksLikeSiteLink(flyerUrlInput.value.trim()) ? '' : 'none';
+}
 function runFlyerUrlPreview(){
+  updateFlyerCacheField();
   const val = flyerUrlInput.value.trim();
   if(!val){ flyerUrlPreviewWrap.style.display = 'none'; return; }
   const isPdf = flyerTypeSelect && flyerTypeSelect.value === 'pdf';
@@ -6573,6 +6826,10 @@ function resetFlyerForm(){
   document.getElementById('flyerShowCountdown').checked = false;
   document.getElementById('flyerShowOnBoard').checked = true;
   document.getElementById('flyerDuration').value = '';
+  document.getElementById('flyerCache').value = '';
+  document.getElementById('flyerCacheUnit').value = '60';
+  document.getElementById('flyerPrefetch').checked = false;
+  document.getElementById('flyerCacheWrap').style.display = 'none';
   document.getElementById('flyerStartTime').value = '';
   document.getElementById('flyerStartsOn').value = '';
   document.getElementById('flyerEndTime').value = '';
@@ -6605,6 +6862,9 @@ document.getElementById('copyLastFlyer').onclick = ()=>{
   document.getElementById('flyerShowCountdown').checked = !!last.showCountdown;
   document.getElementById('flyerShowOnBoard').checked = last.showOnBoard !== false;
   document.getElementById('flyerDuration').value = last.durationSec || '';
+  document.getElementById('flyerCache').value = siteCacheParts(last.cacheSec).value;
+  document.getElementById('flyerCacheUnit').value = String(siteCacheParts(last.cacheSec).unit);
+  document.getElementById('flyerPrefetch').checked = !!last.prefetch;
   document.getElementById('flyerStartTime').value = last.startTime || '';
   document.getElementById('flyerStartsOn').value = last.startsOn || '';
   document.getElementById('flyerEndTime').value = last.endTime || '';
@@ -6662,10 +6922,7 @@ document.getElementById('flyerNTK').onchange = function(){ document.getElementBy
 document.getElementById('addFlyer').onclick = async ()=>{
   const eventName = document.getElementById('flyerEventName').value.trim();
   let url = document.getElementById('flyerUrl').value.trim();
-  // A pasted link that is clearly neither an image nor a PDF is a live website.
-  const looksLikeSite = !flyerPickedFile && /^https?:\/\//i.test(url)
-    && !/\.(png|jpe?g|gif|webp|avif|svg|bmp|pdf)(\?|#|$)/i.test(url)
-    && !/(imgur\.com|ibb\.co|imgbb\.com|postimg\.cc|googleusercontent\.com|drive\.google\.com|dropbox\.com|cloudinary\.com|firebasestorage|wikimedia\.org)/i.test(url);
+  const looksLikeSite = !flyerPickedFile && looksLikeSiteLink(url);
   const type = ((flyerTypeSelect && flyerTypeSelect.value === 'html') || looksLikeSite) ? 'html' : ((flyerTypeSelect && flyerTypeSelect.value === 'pdf') || (!flyerPickedFile && /\.pdf(\?|#|$)/i.test(url)) ? 'pdf' : 'image');
   const eventDate = document.getElementById('flyerDate').value;
   const eventTime = document.getElementById('flyerTime').value;
@@ -6674,6 +6931,10 @@ document.getElementById('addFlyer').onclick = async ()=>{
   const showOnBoard = document.getElementById('flyerShowOnBoard').checked;
   const durationVal = Number(document.getElementById('flyerDuration').value);
   const durationSec = (durationVal && durationVal > 0) ? durationVal : null;
+  const cacheSec = type === 'html' && !flyerPickedFile
+    ? (clampSiteCacheSec(Number(document.getElementById('flyerCache').value) * Number(document.getElementById('flyerCacheUnit').value)) || null)
+    : null;
+  const prefetch = type === 'html' && !flyerPickedFile && document.getElementById('flyerPrefetch').checked;
   const startTime = document.getElementById('flyerStartTime').value || null;
   const startsOn = document.getElementById('flyerStartsOn').value || null;
   const endTime = document.getElementById('flyerEndTime').value || null;
@@ -6730,7 +6991,7 @@ document.getElementById('addFlyer').onclick = async ()=>{
   if(!flyerPickedFile && type !== 'html') url = normalizeMediaUrl(url, type === 'pdf');
 
   syncFormToConfig();
-  config.flyers.push({eventName, url, type, eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, days, startTime, startsOn, endTime, expiresOn, shabbosOnly, takeover, shabbosMode});
+  config.flyers.push({eventName, url, type, eventDate, eventTime, priority, showCountdown, showOnBoard, durationSec, cacheSec, prefetch, days, startTime, startsOn, endTime, expiresOn, shabbosOnly, takeover, shabbosMode});
   resetFlyerForm();
   await quickSaveIndicator('Saving…', 'flyerStatus');
   populateModal();
