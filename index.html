@@ -126,7 +126,7 @@
   /* Website flyers: the cell outlives rotations (parked = kept loaded but out
      of sight), and a refreshed copy fades in on top of the old one. */
   .flyerCell.siteParked{visibility:hidden;animation:none;}
-  .flyerCell .siteFrames{position:absolute;inset:0;z-index:0;background:#fff;}
+  .flyerCell .siteFrames{position:absolute;inset:0;z-index:0;}
   .flyerCell .siteFrames iframe.flyerHtmlFrame{position:absolute;inset:0;transition:opacity .4s ease;}
   .flyerCell .siteFrames iframe.flyerHtmlFrame.siteFrameLoading{opacity:0;}
   .flyerCell canvas.flyerPdfCanvas{width:100%;height:100%;object-fit:contain;background:#0E0C1B;display:block;}
@@ -4341,8 +4341,10 @@ function flyerKindOfFile(file){
 // iframe reloads if it is removed from the page or moved within it, so each
 // website flyer gets its own cell that stays put in the panel and is merely
 // hidden ("parked") while other flyers have their turn.
-// A refresh loads a second, invisible iframe in the same cell and only drops
-// the old one once the new one is ready, so the screen never goes blank.
+// Every load (first, refresh or early) goes into a hidden iframe and is only
+// shown once it has really loaded, so the screen never goes blank and never
+// shows the browser's "can't reach this page" screen. A website with no good
+// copy yet is left out of the rotation until it has one.
 const SITE_CACHE_MAX_SEC = 15 * 60;  // the whole board reloads every 15 minutes, which starts every website over
 const SITE_LOAD_TIMEOUT_MS = 30000;  // give up on a refresh that never finishes
 const SITE_SETTLE_MS = 1000;         // let the new page's own scripts draw before showing it
@@ -4350,7 +4352,8 @@ const SITE_SWAP_MS = 400;            // matches the iframe opacity transition in
 const SITE_RETRY_MS = 30000;         // wait this long after a failed load
 const SITE_MAX_KEPT = 6;             // each kept website uses memory
 const SITE_PREFETCH_MS = 2000;       // how early a "load ahead" website starts loading
-const siteCells = new Map();         // key -> {key, url, el, frames, overlay, frame, loadedAt, loading, retryAt, shownAt, prefetched}
+const SITE_FRESH_MS = 5000;          // a copy this new counts as fresh when it comes on screen
+const siteCells = new Map();         // key -> {key, url, el, frames, overlay, frame, loadedAt, loading, retryAt, shownAt}
 
 function isSiteFlyer(f){ return !!f && f.type === 'html' && !!f.url && !/^data:/i.test(f.url); }
 function clampSiteCacheSec(v){
@@ -4374,57 +4377,53 @@ function createSiteFrame(url){
   return fr;
 }
 
-// Is the internet reachable? Resolves to the response for this page's own
-// address, or null. A dead connection still fires an iframe's "load" event
-// (for the browser's error page), so this is how we tell the two apart.
-async function pingBoard(){
-  if(navigator.onLine === false) return null;
+// Did that page really load? A page that can't be reached still fires the
+// iframe's "load" event (for the browser's error page), and the board can't
+// look inside another site's page — so ask the site's server directly. This
+// fails exactly when the site can't be reached (offline, DNS, refused, timed
+// out). It can't see a site that answers with its own error page, or a site
+// that forbids other sites from reading it (Cross-Origin-Resource-Policy),
+// which this check would wrongly treat as unreachable.
+async function siteReachable(url){
+  if(navigator.onLine === false) return false;
   const ctrl = new AbortController();
-  const t = setTimeout(()=> ctrl.abort(), 8000);
+  const t = setTimeout(()=> ctrl.abort(), 10000);
   try{
-    const r = await fetch(location.pathname + '?v=' + Date.now(), {method:'HEAD', cache:'no-store', signal: ctrl.signal});
-    return r && r.ok ? r : null;
-  }catch(e){ return null; }
+    await fetch(url, {method:'HEAD', mode:'no-cors', cache:'no-store', referrerPolicy:'no-referrer', signal: ctrl.signal});
+    return true;
+  }catch(e){ return false; }
   finally{ clearTimeout(t); }
-}
-async function siteNetworkUp(){
-  if(!/^https?:/.test(location.protocol)) return navigator.onLine !== false;
-  return !!(await pingBoard());
 }
 
 async function loadSiteCell(rec){
   if(rec.loading) return;
   rec.loading = true;
-  const gone = ()=> siteCells.get(rec.key) !== rec;
   const old = rec.frame;
-  let next = null;
+  const next = createSiteFrame(rec.url);
+  next.classList.add('siteFrameLoading');
   try{
-    // Offline: don't trade a good copy for an error page.
-    if(old && !(await siteNetworkUp())) throw new Error('offline');
-    if(gone()) return;
-    next = createSiteFrame(rec.url);
-    if(old) next.classList.add('siteFrameLoading');
-    else rec.frame = next;
+    if(navigator.onLine === false) throw new Error('offline');
     const loaded = new Promise((res, rej)=>{
       next.addEventListener('load', res, {once:true});
       setTimeout(()=> rej(new Error('timed out')), SITE_LOAD_TIMEOUT_MS);
     });
     rec.frames.appendChild(next);
     await loaded;
-    if(!(await siteNetworkUp())) throw new Error('offline');
-    if(old){
-      // Nobody sees a parked cell, so there's no need to hold the swap back.
-      if(!rec.el.classList.contains('siteParked')) await new Promise(r => setTimeout(r, SITE_SETTLE_MS));
-      next.classList.remove('siteFrameLoading');
-      rec.frame = next;
-      await new Promise(r => setTimeout(r, SITE_SWAP_MS));
-      old.remove();
-    }
+    if(!(await siteReachable(rec.url))) throw new Error('site unreachable');
+    if(siteCells.get(rec.key) !== rec) throw new Error('flyer removed');
+    // Give the page's own scripts a moment to draw. Nobody sees a parked cell,
+    // so there's no need to hold the swap back there.
+    if(!rec.el.classList.contains('siteParked')) await new Promise(r => setTimeout(r, SITE_SETTLE_MS));
+    next.classList.remove('siteFrameLoading');
+    rec.frame = next;
     rec.loadedAt = Date.now();
     rec.retryAt = 0;
+    if(old) setTimeout(()=> old.remove(), SITE_SWAP_MS);
+    // First good copy: it can join the rotation now.
+    else checkLiveFlyers();
   }catch(e){
-    console.warn('Website flyer did not load; will try again', rec.url, e);
-    if(old && next) next.remove();
+    console.warn('Website flyer did not load; keeping what was there and trying again', rec.url, e);
+    next.remove();
     rec.retryAt = Date.now() + SITE_RETRY_MS;
   }finally{
     rec.loading = false;
@@ -4432,14 +4431,34 @@ async function loadSiteCell(rec){
 }
 
 // `shown` = the flyer is just coming on screen. That is the only moment a
-// website with no saved time reloads; one with a saved time also refreshes
-// while it sits on screen.
+// website with no saved time reloads (unless it has only just loaded, e.g.
+// early); one with a saved time also refreshes while it sits on screen.
 function refreshSiteCellIfDue(rec, shown){
   if(rec.loading || Date.now() < rec.retryAt) return;
   const ms = siteCacheMs(rec.url);
-  if(!rec.loadedAt || (ms ? Date.now() - rec.loadedAt >= ms : shown)) loadSiteCell(rec);
+  const age = Date.now() - rec.loadedAt;
+  if(!rec.loadedAt || (ms ? age >= ms : (shown && age >= SITE_FRESH_MS))) loadSiteCell(rec);
+}
+// Flyers the board may show right now: active ones, minus websites that
+// haven't loaded a good copy yet.
+function siteReady(url){
+  for(const rec of siteCells.values()) if(rec.url === url && rec.frame) return true;
+  return false;
+}
+function showableFlyers(){
+  return getActiveFlyers().filter(f => !isSiteFlyer(f) || siteReady(f.url));
+}
+// Keeps trying to get a first good copy of every active website, out of sight.
+function warmSiteFlyers(){
+  const panel = document.getElementById('flyerPanel');
+  if(!panel || !config) return;
+  getActiveFlyers().filter(isSiteFlyer).forEach(f=>{
+    if(siteReady(f.url)) return;
+    refreshSiteCellIfDue(ensureSiteCell(panel, f, '1|' + f.url), false);
+  });
 }
 setInterval(()=>{
+  try{ warmSiteFlyers(); }catch(e){}
   siteCells.forEach(rec => { if(!rec.el.classList.contains('siteParked')) refreshSiteCellIfDue(rec, false); });
 }, 5000);
 
@@ -4460,7 +4479,7 @@ function ensureSiteCell(panel, item, key){
     const el = document.createElement('div');
     el.className = 'flyerCell siteParked';
     el.innerHTML = '<div class="siteFrames"></div><div class="siteOverlay"></div>';
-    rec = {key, url: item.url, el, frames: el.firstChild, overlay: el.lastChild, frame: null, loadedAt: 0, loading: false, retryAt: 0, shownAt: Date.now(), prefetched: false};
+    rec = {key, url: item.url, el, frames: el.firstChild, overlay: el.lastChild, frame: null, loadedAt: 0, loading: false, retryAt: 0, shownAt: Date.now()};
     siteCells.set(key, rec);
     panel.appendChild(el);
   }
@@ -4474,7 +4493,7 @@ function prefetchNextSites(){
   // Planning a rotation uses up everyone's turn, so put the turn back after peeking.
   const turn = flyerTurnOffset;
   let picks = [];
-  try{ picks = planFlyerCells(getActiveFlyers(), lastFlyerUrls).picks; }
+  try{ picks = planFlyerCells(showableFlyers(), lastFlyerUrls).picks; }
   catch(e){ return; }
   finally{ flyerTurnOffset = turn; }
   const keys = siteKeysFor(picks);
@@ -4484,7 +4503,6 @@ function prefetchNextSites(){
     const ms = siteCacheMs(rec.url);
     if(rec.loading || Date.now() < rec.retryAt) return;
     if(rec.loadedAt && ms && Date.now() + SITE_PREFETCH_MS - rec.loadedAt < ms) return; // saved copy will still be good
-    rec.prefetched = true; // so coming on screen doesn't load it a second time
     loadSiteCell(rec);
   });
 }
@@ -4496,8 +4514,7 @@ function showSiteCell(panel, item, key){
   rec.overlay.innerHTML = flyerOverlayMarkup(item);
   rec.el.style.transition = 'none'; // jump to the entrance position; cleared once it's there
   rec.el.classList.remove('siteParked', 'fadeOut');
-  refreshSiteCellIfDue(rec, !rec.prefetched);
-  rec.prefetched = false;
+  refreshSiteCellIfDue(rec, true);
   return rec.el;
 }
 
@@ -4774,12 +4791,12 @@ window.addEventListener('resize', ()=> updateFlyerPanelLayout());
 // Every 20s: if the set of live flyers changed (Shabbos mode starting/ending, takeover toggled,
 // a flyer expiring), redraw the flyer panel right away instead of waiting for a rotation.
 let _liveFlyerSig = null;
-setInterval(()=>{ try{
+function checkLiveFlyers(){ try{
   if(!config) return;
-  const sig = getActiveFlyers().map(f=>f.url).join('|');
+  const sig = showableFlyers().map(f=>f.url).join('|');
   if(_liveFlyerSig !== null && sig !== _liveFlyerSig) renderFlyerPanel(true);
-  _liveFlyerSig = sig;
-}catch(e){} }, 20000);
+}catch(e){} }
+setInterval(checkLiveFlyers, 20000);
 
 // Weighted-picks up to `count` distinct flyers from `pool`, preferring ones
 // not in `avoidUrls` (so a rotation doesn't immediately repeat what was just
@@ -4861,10 +4878,14 @@ function renderFlyerPanel(animate){
   const panel = document.getElementById('flyerPanel');
   if(!panel) return;
   const myGen = ++flyerPanelGeneration;
+  try{ warmSiteFlyers(); }catch(e){}
 
   let plan;
   try{
-    plan = planFlyerCells(getActiveFlyers(), lastFlyerUrls);
+    const showable = showableFlyers();
+    // What this render is based on, so checkLiveFlyers can spot a change.
+    _liveFlyerSig = showable.map(f=>f.url).join('|');
+    plan = planFlyerCells(showable, lastFlyerUrls);
   }catch(err){
     // Something in the flyer data was malformed enough to throw. Leave
     // whatever's already up there alone — an unexpected shape in one
@@ -4908,7 +4929,7 @@ function renderFlyerPanel(animate){
     flyerCurrentPicks = plan.picks;
     const siteKeys = siteKeysFor(plan.picks);
     clearFlyerPanel(panel, new Set(siteKeys.filter(Boolean)));
-    if(plan.mode === 'empty') panel.innerHTML = `<div class="photoEmptyState">Add an event flyer from the gear icon</div>`;
+    if(plan.mode === 'empty') panel.insertAdjacentHTML('beforeend', `<div class="photoEmptyState">Add an event flyer from the gear icon</div>`);
     const newCells = plan.picks.map((item, i)=>{
       let cell;
       if(siteKeys[i]){
